@@ -129,7 +129,7 @@ export function createRenderer(canvas) {
       const base = dirtRGB(r);
       for (let c = c0; c <= c1; c++) {
         const v = s.g[r * W + c], x = c * T - ox, y = r * T - oy;
-        if (v === AIR) { g.fillStyle = rgb(base, 0.32); g.fillRect(x, y, T, T); if (hash(c, r) < 0.2) { g.fillStyle = rgb(base, 0.4); g.fillRect(x + 4, y + 6, 3, 2); } continue; }
+        if (v === AIR) { g.fillStyle = rgb(base, 0.32); g.fillRect(x, y, T, T); if (hash(c, r) < 0.2) { g.fillStyle = rgb(base, 0.4); g.fillRect(x + 4, y + 6, 3, 2); } const dk = decoAt(s, c, r); if (dk) drawDeco(dk, x, y, c, r, f); continue; }
         if (v === LAVA) {
           const ph = Math.sin(f * 0.08 + c * 1.3 + r * 0.7);
           g.fillStyle = '#c03010'; g.fillRect(x, y, T, T);
@@ -139,6 +139,11 @@ export function createRenderer(canvas) {
         }
         if (v === CORE) continue;
         g.drawImage(tileImg(v, r, s.sub[r * W + c], Math.floor(hash(c, r) * 4)), x, y);
+        if (v === DIRT && r - SURF > 25 && hash(c * 7 + 3, r * 11 + 1) < 0.018) { // 土の中の化石
+          const h2 = hash(c + 9, r + 4);
+          if (h2 < 0.5) { g.strokeStyle = 'rgba(230,215,180,0.55)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 14; i++) { const a = i * 0.55, rr = 1 + i * 0.32; const px = x + 8 + Math.cos(a) * rr, py = y + 8 + Math.sin(a) * rr; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
+          else { g.fillStyle = 'rgba(235,225,200,0.55)'; g.fillRect(x + 3, y + 7, 10, 2); g.fillRect(x + 2, y + 6, 2, 4); g.fillRect(x + 12, y + 6, 2, 4); }
+        }
         if ((v === ORE && s.sub[r * W + c] >= 2) || v === TREASURE) { const ph = (f + Math.floor(hash(r, c) * 240)) % 120; if (ph < 10) { const k = ph < 5 ? ph : 10 - ph, sx2 = x + 3 + Math.floor(hash(c + 1, r) * 10), sy2 = y + 3 + Math.floor(hash(c, r + 1) * 10); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(sx2 - k, sy2, k * 2 + 1, 1); g.fillRect(sx2, sy2 - k, 1, k * 2 + 1); } }
       }
     }
@@ -189,9 +194,10 @@ export function createRenderer(canvas) {
       const gr = dg.createRadialGradient(lx, ly, 10, lx, ly, rad);
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       dg.fillStyle = gr; dg.fillRect(0, 0, VW, VH);
-      // マグマは自分で光る
+      // マグマは自分で光る（光るきのこ・水晶も）
       for (let r = Math.max(r0, SURF); r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const v = s.g[r * W + c];
+        if (v === AIR) { const dk = decoAt(s, c, r); if (dk === 2 || dk === 3) { const x = c * T + 8 - ox, y = r * T + (dk === 2 ? 13 : 3) - oy, rr = 16 + Math.sin(s.f * 0.05 + c) * 2; const g2 = dg.createRadialGradient(x, y, 1, x, y, rr); g2.addColorStop(0, 'rgba(0,0,0,0.7)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = g2; dg.fillRect(x - rr, y - rr, rr * 2, rr * 2); } continue; }
         const rareOre = v === ORE && (s.sub[r * W + c] >= 4 || s.lampT > 0);
         if (v !== LAVA && v !== CORE && !rareOre) continue;
         const x = c * T + 8 - ox, y = r * T + 8 - oy, rr = v === CORE ? 40 : rareOre ? 12 : 22;
@@ -335,6 +341,22 @@ export function createRenderer(canvas) {
     g.fillStyle = '#6a4a2a'; g.fillRect(x + 4, y + 9, 7, 13);
     g.fillStyle = '#8ac0e0'; g.fillRect(x + 17, y + 6, 8, 7); g.fillStyle = '#6a4a2a'; g.fillRect(x + 20, y + 6, 1, 7); g.fillRect(x + 17, y + 9, 8, 1);
     g.fillStyle = '#7a3a2a'; g.fillRect(x + 23, y - 9, 4, 6);
+  }
+  // 掘った穴の飾り: 1=木の根（浅い天井） 2=光るきのこ（深い床） 3=水晶（とても深い天井）
+  function decoAt(s, c, r) {
+    const d = r - SURF; if (d < 2 || r >= H - 1) return 0;
+    const up = s.g[(r - 1) * W + c], dn = s.g[(r + 1) * W + c], solid = v => v !== AIR && v !== LAVA && v !== CORE;
+    const h = hash(c * 3 + 1, r * 5 + 2);
+    if (solid(up) && d < 40 && h < 0.3) return 1;
+    if (solid(dn) && d >= 80 && h < 0.28) return 2;
+    if (solid(up) && d >= 140 && h > 0.8) return 3;
+    return 0;
+  }
+  function drawDeco(k, x, y, c, r, f) {
+    const h = hash(c + 5, r + 7);
+    if (k === 1) { const sw = Math.sin(f * 0.02 + c) * 0.6; g.fillStyle = 'rgba(110,80,50,0.85)'; g.fillRect(x + 4 + Math.round(h * 6), y, 1, 6 + Math.round(h * 5)); g.fillRect(x + 4 + Math.round(h * 6) + Math.round(sw), y + 5, 1, 4); g.fillRect(x + 10 - Math.round(h * 3), y, 1, 4); }
+    else if (k === 2) { const n = 1 + Math.floor(h * 3), pulse = 0.6 + 0.4 * Math.sin(f * 0.05 + c); for (let i = 0; i < n; i++) { const mx = x + 3 + i * 4 + Math.round(h * 2), hh = 3 + ((i + c) % 3); g.fillStyle = '#c8e8d0'; g.fillRect(mx + 1, y + 16 - hh, 1, hh); g.fillStyle = `rgba(120,255,200,${pulse})`; g.fillRect(mx, y + 15 - hh, 3, 2); g.fillStyle = `rgba(220,255,240,${pulse})`; g.fillRect(mx + 1, y + 15 - hh, 1, 1); } }
+    else if (k === 3) { const pulse = 0.65 + 0.35 * Math.sin(f * 0.04 + r); g.fillStyle = `rgba(180,140,255,${pulse})`; g.beginPath(); g.moveTo(x + 4, y); g.lineTo(x + 6, y + 8); g.lineTo(x + 8, y); g.fill(); g.beginPath(); g.moveTo(x + 8, y); g.lineTo(x + 10, y + 6); g.lineTo(x + 12, y); g.fill(); g.fillStyle = `rgba(240,220,255,${pulse})`; g.fillRect(x + 5, y + 1, 1, 3); }
   }
   function drawVillagers(s, ox, gy) {
     const t = s.f;
