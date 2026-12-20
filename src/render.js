@@ -52,7 +52,11 @@ export function createRenderer(canvas) {
           c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(x, y, 1, 1);
         }
       }
-      if (v === TREASURE) {
+      if (v === TREASURE && k === 3) { // 流れ星のかけら: 青白く光る星形の石
+        c.fillStyle = 'rgba(160,210,255,0.35)'; c.beginPath(); c.arc(8, 8, 7, 0, 7); c.fill();
+        c.fillStyle = '#e8f4ff'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 2.4 : 6; c.lineTo(8 + Math.cos(a) * rr, 8 + Math.sin(a) * rr); } c.closePath(); c.fill();
+        c.fillStyle = '#8ac8ff'; c.fillRect(7, 7, 2, 2);
+      } else if (v === TREASURE) {
         c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(4, 5, 9, 8);
         c.fillStyle = '#c8a050'; c.fillRect(3, 4, 9, 8);
         c.fillStyle = '#8a6020'; c.fillRect(3, 7, 9, 1); c.fillRect(7, 4, 1, 8);
@@ -95,6 +99,7 @@ export function createRenderer(canvas) {
       else if (e.t === 'crewHome') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 30, text: `${e.name}が帰った！ +$${e.pay}`, life: 120, col: '#ffe070', big: true }); }
       else if (e.t === 'batDie') { rings.push({ x: e.x, y: e.y, r: 3, life: 20, col: '#ffd070' }); floats.push({ x: e.x, y: e.y - 6, text: '+$' + e.pay, life: 50, col: '#ffe080' }); }
       else if (e.t === 'lamp') rings.push({ x: e.x, y: e.y, r: 6, life: 50, col: '#ffe080' });
+      else if (e.t === 'meteor') meteorAnim = { t: 0, tx: e.c * T + 8, ty: e.r * T + 8, x0: (e.c < W / 2 ? 1 : -1) };
       else if (e.t === 'mark') rings.push({ x: e.x, y: e.y, r: 4, life: 40, col: '#ff6040' });
       else if (e.t === 'cave') { flash = 8; floats.push({ x: e.x, y: e.y - 10, text: `洞窟発見！ +$${e.bonus}`, life: 110, col: '#a0e8ff', big: true }); rings.push({ x: e.x, y: e.y, r: 6, life: 30, col: '#a0e8ff' }); }
       else if (e.t === 'vein') { cam.shake = Math.max(cam.shake, 4); flash = 6; for (const [vc, vr] of e.tiles) { rings.push({ x: vc * T + 8, y: vr * T + 8, r: 2, life: 22, col: e.col }); addPart(vc * T + 8, vr * T + 8, 6, e.col, 2, 30, 0.03); } floats.push({ x: e.x, y: e.y - 28, text: `${e.name}の鉱脈！ ×${e.n}`, life: 100, col: e.col, big: true }); }
@@ -121,6 +126,7 @@ export function createRenderer(canvas) {
     sky.addColorStop(0, sc[0]); sky.addColorStop(1, sc[1]);
     g.fillStyle = sky; g.fillRect(0, 0, VW, VH);
     if (SURF * T - oy > 0) drawSurface(s, ox, oy);
+    drawMeteor(s, ox, oy);
     // 地中の背景（掘った穴）
     const r0 = Math.max(0, Math.floor(oy / T)), r1 = Math.min(H - 1, Math.floor((oy + VH) / T));
     const c0 = Math.max(0, Math.floor(ox / T)), c1 = Math.min(W - 1, Math.floor((ox + VW) / T));
@@ -227,7 +233,7 @@ export function createRenderer(canvas) {
       for (let r = Math.max(r0, SURF); r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const v = s.g[r * W + c];
         if (v === AIR) { const dk = decoAt(s, c, r); if (dk === 2 || dk === 3) { const x = c * T + 8 - ox, y = r * T + (dk === 2 ? 13 : 3) - oy, rr = 16 + Math.sin(s.f * 0.05 + c) * 2; const g2 = dg.createRadialGradient(x, y, 1, x, y, rr); g2.addColorStop(0, 'rgba(0,0,0,0.7)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = g2; dg.fillRect(x - rr, y - rr, rr * 2, rr * 2); } continue; }
-        const rareOre = v === ORE && (s.sub[r * W + c] >= 4 || s.lampT > 0);
+        const rareOre = (v === ORE && (s.sub[r * W + c] >= 4 || s.lampT > 0)) || (v === TREASURE && s.sub[r * W + c] === 3);
         if (v !== LAVA && v !== CORE && !rareOre) continue;
         const x = c * T + 8 - ox, y = r * T + 8 - oy, rr = v === CORE ? 40 : rareOre ? 12 : 22;
         const g2 = dg.createRadialGradient(x, y, 2, x, y, rr);
@@ -279,6 +285,22 @@ export function createRenderer(canvas) {
     let top = mixRGB('#6fa8dc', '#0e1630', n), bot = mixRGB('#cfe6f0', '#283a64', n);
     if (d > 0) { top = mixRGB(top, '#c0605a', d * 0.6); bot = mixRGB(bot, '#f0b070', d * 0.75); }
     return [top, bot];
+  }
+  let meteorAnim = null;
+  function drawMeteor(s, ox, oy) { // 空を横切って地面に落ちる光の筋
+    const m = meteorAnim; if (!m) return; m.t++;
+    const gy = SURF * T - oy, tx = m.tx - ox, k = Math.min(1, m.t / 45);
+    const sx = tx + m.x0 * 260, sy = gy - 170, x = sx + (tx - sx) * k, y = sy + (gy - sy) * k;
+    if (m.t <= 45) {
+      const gr = g.createLinearGradient(sx + (tx - sx) * Math.max(0, k - 0.35), sy + (gy - sy) * Math.max(0, k - 0.35), x, y);
+      gr.addColorStop(0, 'rgba(200,230,255,0)'); gr.addColorStop(1, 'rgba(240,250,255,0.95)');
+      g.strokeStyle = gr; g.lineWidth = 2.5; g.beginPath(); g.moveTo(sx + (tx - sx) * Math.max(0, k - 0.35), sy + (gy - sy) * Math.max(0, k - 0.35)); g.lineTo(x, y); g.stroke(); g.lineWidth = 1;
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill();
+    } else if (m.t <= 80) { // 落ちた所が光る
+      const a = 1 - (m.t - 45) / 35, gr = g.createRadialGradient(tx, gy, 2, tx, gy, 40 * (1 - a) + 10);
+      gr.addColorStop(0, `rgba(220,240,255,${a})`); gr.addColorStop(1, 'rgba(220,240,255,0)'); g.fillStyle = gr; g.fillRect(tx - 60, gy - 60, 120, 120);
+      if (m.t === 46) for (let i = 0; i < 16; i++) parts.push({ x: m.tx, y: SURF * T, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, life: 30, max: 30, col: i % 2 ? '#e8f4ff' : '#8ac8ff', grav: 0.1 });
+    } else meteorAnim = null;
   }
   function drawSurface(s, ox, oy) {
     const gy = SURF * T - oy;

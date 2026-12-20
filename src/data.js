@@ -19,7 +19,10 @@ export const TREASURES = [
   { name: 'アンモナイトの化石', value: 600 },
   { name: '古い銭の壺', value: 900 },
   { name: 'なぞの土偶', value: 1500 },
+  { name: '流れ星のかけら', value: 1200, meteor: true }, // 夜に空から落ちてくる（ふつうには埋まっていない）
 ];
+export const DAY_F = 60 * 240; // 昼と夜のひとめぐり
+export const METEOR_PH = 0.76; // 夜のこのあたりで流れ星が落ちる
 
 // 強化: 各段のねだんと効き目
 export const UPS = {

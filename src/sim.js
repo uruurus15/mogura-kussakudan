@@ -1,5 +1,5 @@
 // sim.js — 世界の生成と、掘る・飛ぶ・売るの中身（60Hz 固定・DOM 非依存）
-import { LAMP_T, T, W, H, SURF, K, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, TREASURES, UPS, ITEMS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, depthM } from './data.js';
+import { LAMP_T, T, W, H, SURF, K, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, TREASURES, UPS, ITEMS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, depthM, DAY_F, METEOR_PH } from './data.js';
 export { K };
 
 function rnd(s) { let t = (s.seed += 0x6D2B79F5) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -29,7 +29,7 @@ function genWorld(s) {
       const y = rnd(s);
       if (y < 0.45) pickI = avail.length - 1; else if (y < 0.75) pickI = Math.max(0, avail.length - 2); else if (y < 0.9) pickI = Math.max(0, avail.length - 3); else pickI = Math.floor(rnd(s) * avail.length);
       k = avail[pickI][1];
-    } else if (d > 20 && x < rockP + gasP + lavaP + oreP + 0.0025) { v = TREASURE; k = Math.min(TREASURES.length - 1, Math.floor(rnd(s) * (1 + d / 70))); }
+    } else if (d > 20 && x < rockP + gasP + lavaP + oreP + 0.0025) { v = TREASURE; k = Math.min(2, Math.floor(rnd(s) * (1 + d / 70))); }
     set(c, r, v, k);
   }
   // 岩は固まりに（となりの岩を少し広げる）
@@ -51,7 +51,7 @@ function genWorld(s) {
     }
     // 床の宝（床の上のマス）
     const tc = c0 + Math.floor(w / 2);
-    set(tc, r0 + h - 1, TREASURE, Math.min(TREASURES.length - 1, Math.floor(d / 90)));
+    set(tc, r0 + h - 1, TREASURE, Math.min(2, Math.floor(d / 90)));
     caves.push({ c0, r0, w, h, found: false });
   }
   s.caves = caves;
@@ -132,6 +132,17 @@ export function step(s, inp) {
   if (P & K.I6) useItem(s, 'lamp');
   if (s.lampT > 0 && --s.lampT === 0) msg(s, '鉱石ランプが消えた');
   if (s.mark && s.g[s.mark.r * W + s.mark.c] !== TREASURE) s.mark = null;
+  // 流れ星: 夜ごとにひとつ、浅い所に「流れ星のかけら」が落ちる（場所は夜の番号のハッシュ。rnd は使わない）
+  if ((s.f + DAY_F * 0.15) % DAY_F === Math.floor(DAY_F * METEOR_PH)) {
+    const n = Math.floor((s.f + DAY_F * 0.15) / DAY_F), h = Math.imul(n * 0x9e3779b1 ^ ((s.depot ? s.depot.c0 : 7) * 7919 + (s.coreAt ? s.coreAt.r : 0)), 2654435761) >>> 0;
+    const c = 2 + h % (W - 4), r = SURF + 4 + (h >>> 10) % 22, v = s.g[r * W + c];
+    const pr = playerRow(s), pc = Math.floor(s.p.x / T);
+    if (v !== CORE && v !== WALL && v !== TREASURE && !(Math.abs(pc - c) <= 1 && Math.abs(pr - r) <= 1)) {
+      s.g[r * W + c] = TREASURE; s.sub[r * W + c] = 3; s.meteors = (s.meteors || 0) + 1;
+      if (!s.mark) s.mark = { c, r };
+      fx(s, 'meteor', { c, r }); snd(s, 'rare'); msg(s, `流れ星が落ちた！ 深さ ${depthM(r)}m あたりに光るかけら`);
+    }
+  }
   updateMobs(s);
   if (p.drill) { updateDrill(s); return; }
   // 動く
