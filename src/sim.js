@@ -36,6 +36,25 @@ function genWorld(s) {
   for (let r = SURF + 4; r < H - 8; r++) for (let c = 1; c < W - 1; c++) if (g[r * W + c] === ROCK && rnd(s) < 0.35) { const nc = c + (rnd(s) < 0.5 ? 1 : -1); if (g[r * W + nc] === DIRT) set(nc, r, ROCK); }
   // マグマは横に流れる
   for (let r = SURF + 110; r < H - 8; r++) for (let c = 1; c < W - 2; c++) if (g[r * W + c] === LAVA && rnd(s) < 0.4 && g[r * W + c + 1] === DIRT) set(c + 1, r, LAVA);
+  // 地下の洞窟: 壁に深い鉱石、床のまん中に宝
+  const caves = [];
+  for (let band = 30; band < H - SURF - 30; band += 26) {
+    const d = band + Math.floor(rnd(s) * 14), r0 = SURF + d, w = 5 + Math.floor(rnd(s) * 4), h = 3;
+    const c0 = 3 + Math.floor(rnd(s) * (W - w - 6));
+    const avail = ORES.map((o, i) => i).filter(i => ORES[i].depth <= d), best = avail[avail.length - 1];
+    for (let r = r0 - 1; r <= r0 + h; r++) for (let c = c0 - 1; c <= c0 + w; c++) {
+      if (c <= 0 || c >= W - 1) continue;
+      const inside = r >= r0 && r < r0 + h && c >= c0 && c < c0 + w;
+      if (inside) set(c, r, AIR);
+      else if (r === r0 + h) set(c, r, rnd(s) < 0.5 ? ROCK : ORE, best);
+      else if (rnd(s) < 0.55) set(c, r, ORE, rnd(s) < 0.6 ? best : avail[Math.max(0, avail.length - 2)]);
+    }
+    // 床の宝（床の上のマス）
+    const tc = c0 + Math.floor(w / 2);
+    set(tc, r0 + h - 1, TREASURE, Math.min(TREASURES.length - 1, Math.floor(d / 90)));
+    caves.push({ c0, r0, w, h, found: false });
+  }
+  s.caves = caves;
   // 底: 眠り鐘のまわり
   const cr = H - 5, cc = Math.floor(W / 2);
   // 眠り鐘の間: 岩の床の上の小部屋
@@ -69,6 +88,8 @@ export function step(s, inp) {
   s.fx = [];
   const P = inp & ~s.prevIn; s.prevIn = inp;
   if (s.over) return;
+  // 洞窟を見つけた
+  if (s.caves && s.f % 10 === 0) { const pc = Math.floor(s.p.x / T), pr = Math.floor(s.p.y / T); for (const cv of s.caves) if (!cv.found && pc >= cv.c0 - 1 && pc <= cv.c0 + cv.w && pr >= cv.r0 - 1 && pr <= cv.r0 + cv.h) { cv.found = true; s.money += 50 + (cv.r0 - SURF) * 2; s.earned += 50 + (cv.r0 - SURF) * 2; fx(s, 'cave', { x: (cv.c0 + cv.w / 2) * T, y: (cv.r0 + 1) * T, bonus: 50 + (cv.r0 - SURF) * 2 }); snd(s, 'rare'); } }
   s.f++;
   const p = s.p;
   if (p.hurt > 0) p.hurt--;
