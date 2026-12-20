@@ -55,6 +55,7 @@ function genWorld(s) {
     caves.push({ c0, r0, w, h, found: false });
   }
   s.caves = caves;
+  s.mobs = spawnMobs(s);
   // 迷子の仲間: 3つの深さの小部屋（横3・縦2）。床は岩
   const NAMES = ['ポチ', 'モグ吉', 'ツチ子'];
   s.lost = [0.2, 0.45, 0.72].map((k, i) => {
@@ -123,6 +124,7 @@ export function step(s, inp) {
   if (P & K.I6) useItem(s, 'lamp');
   if (s.lampT > 0 && --s.lampT === 0) msg(s, '鉱石ランプが消えた');
   if (s.mark && s.g[s.mark.r * W + s.mark.c] !== TREASURE) s.mark = null;
+  updateMobs(s);
   if (p.drill) { updateDrill(s); return; }
   // 動く
   const mx = ((inp & K.R) ? 1 : 0) - ((inp & K.L) ? 1 : 0);
@@ -269,6 +271,42 @@ function breakTile(s, c, r) {
   }
 }
 
+// 洞窟コウモリ: 洞窟ごとに 1〜2 匹（深い洞窟ほど多い）。セーブはせず、読み込むたびに洞窟から出直す
+export function spawnMobs(s) {
+  const out = [];
+  (s.caves || []).forEach((cv, i) => {
+    const n = cv.r0 - SURF > 90 ? 2 : 1;
+    for (let k = 0; k < n; k++) { const x = (cv.c0 + 1 + k * (cv.w - 3)) * T + 8, y = cv.r0 * T + 6; out.push({ x, y, hx: x, hy: y, vx: 0, vy: 0, t: i * 37 + k * 11, cd: 0, dead: false, depth: cv.r0 - SURF }); }
+  });
+  return out;
+}
+function updateMobs(s) {
+  const p = s.p;
+  for (const m of s.mobs || []) {
+    if (m.dead) continue;
+    const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy);
+    if (d > 320) continue;
+    m.t++; if (m.cd > 0) m.cd--;
+    if (d < 96 && m.cd === 0) { m.vx += dx / d * 0.06; m.vy += dy / d * 0.06; }
+    else { m.vx += (m.hx + Math.sin(m.t * 0.03) * 18 - m.x) * 0.004; m.vy += (m.hy + Math.sin(m.t * 0.07) * 6 - m.y) * 0.004; }
+    const sp = Math.hypot(m.vx, m.vy), max = 1.25 + Math.min(0.6, m.depth / 300);
+    if (sp > max) { m.vx *= max / sp; m.vy *= max / sp; }
+    m.vx *= 0.985; m.vy *= 0.985;
+    // 土の中には入れない
+    const nx = m.x + m.vx, ny = m.y + m.vy;
+    if (s.g[Math.floor(m.y / T) * W + Math.floor(nx / T)] !== AIR) m.vx *= -0.6; else m.x = nx;
+    if (s.g[Math.floor(ny / T) * W + Math.floor(m.x / T)] !== AIR) m.vy *= -0.6; else m.y = ny;
+    // ドリルの先で払う / 体当たりされる
+    let tx = p.x + p.face * 9, ty = p.y;
+    if (p.drill) { const dd = p.drill; const ddx = Math.sign(dd.c * T + 8 - dd.x0) || 0, ddy = dd.r * T > dd.y0 ? 1 : 0; if (ddy) { tx = p.x; ty = p.y + 10; } else if (ddx) tx = p.x + ddx * 9; }
+    if (Math.hypot(tx - m.x, ty - m.y) < 9) {
+      m.dead = true; const pay = 25 + Math.round(m.depth * 0.6); s.money += pay; s.earned += pay; s.batKills = (s.batKills || 0) + 1;
+      fx(s, 'batDie', { x: m.x, y: m.y, pay }); snd(s, 'clank');
+    } else if (d < 9 && m.cd === 0 && p.hurt === 0) {
+      hurt(s, 4 + Math.round(m.depth / 60), '洞窟コウモリ'); m.cd = 90; m.vx = -dx / d * 2; m.vy = -dy / d * 2;
+    }
+  }
+}
 function hurt(s, dmg, why) {
   const p = s.p;
   if (dmg <= 0) return;

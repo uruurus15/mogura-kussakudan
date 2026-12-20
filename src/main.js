@@ -1,7 +1,7 @@
 // main.js — 画面・操作・ループ・店・保存
 import { TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { ACH, loadAch, saveAch, checkAch } from './ach.js';
-import { newQuest, questHave, deliverQuest, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { spawnMobs, newQuest, questHave, deliverQuest, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
 import * as audio from './audio.js';
@@ -49,6 +49,7 @@ function loadGame(o) {
   }
   Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0 });
   g.mile = Math.floor((o.maxDepth || 0) / 50);
+  g.mobs = spawnMobs(g);
   return g;
 }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ } }
@@ -247,6 +248,7 @@ function handleFx() {
     if (e.t === 'snd') audio.play(e.n);
     else if (e.t === 'msg') toast(e.text);
     else if (e.t === 'rescue') toast(`${e.why}… 村の人に引き上げてもらった（運び賃 $${e.fee}${e.lost ? `・積み荷 ${e.lost} 個をなくした` : ''}）`, 5000);
+    else if (e.t === 'batDie') { if (!s.batTold) { s.batTold = true; toast(`洞窟コウモリをドリルで払った！ 村で薬の材料に売れる $${e.pay}`, 2400); } }
     else if (e.t === 'tele') toast('帰り札で地上へもどった', 2000);
     else if (e.t === 'crewFound') toast(`迷子の仲間「${e.name}」を見つけた！ 地上まで連れて帰ろう`, 2600);
     else if (e.t === 'crewHome') toast(`${e.name}が村に帰った！ お礼 $${e.pay}。仲間 ${e.n}匹で売り値 +${e.n * 5}%`, 3000);

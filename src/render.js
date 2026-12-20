@@ -93,6 +93,7 @@ export function createRenderer(canvas) {
       else if (e.t === 'land') addPart(e.x, e.y, 6, 'rgba(200,180,150,0.8)', 1, 18, 0.02);
       else if (e.t === 'crewFound') { floats.push({ x: e.x, y: e.y - 12, text: `${e.name}を見つけた！`, life: 100, col: '#ffe8a0', big: true }); rings.push({ x: e.x, y: e.y, r: 4, life: 30, col: '#ffe8a0' }); }
       else if (e.t === 'crewHome') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 30, text: `${e.name}が帰った！ +$${e.pay}`, life: 120, col: '#ffe070', big: true }); }
+      else if (e.t === 'batDie') { rings.push({ x: e.x, y: e.y, r: 3, life: 20, col: '#ffd070' }); floats.push({ x: e.x, y: e.y - 6, text: '+$' + e.pay, life: 50, col: '#ffe080' }); }
       else if (e.t === 'lamp') rings.push({ x: e.x, y: e.y, r: 6, life: 50, col: '#ffe080' });
       else if (e.t === 'mark') rings.push({ x: e.x, y: e.y, r: 4, life: 40, col: '#ff6040' });
       else if (e.t === 'cave') { flash = 8; floats.push({ x: e.x, y: e.y - 10, text: `洞窟発見！ +$${e.bonus}`, life: 110, col: '#a0e8ff', big: true }); rings.push({ x: e.x, y: e.y, r: 6, life: 30, col: '#a0e8ff' }); }
@@ -148,6 +149,20 @@ export function createRenderer(canvas) {
       const mx = m.c * T + 8 - ox, my = m.r * T + 10 - oy;
       if (mx < -20 || mx > VW + 20 || my < -20 || my > VH + 20) continue;
       drawBuddy(mx, my, s.f, true);
+    }
+    // 洞窟コウモリ
+    for (const m of s.mobs || []) {
+      if (m.dead) continue;
+      const x = Math.round(m.x - ox), y = Math.round(m.y - oy);
+      if (x < -12 || x > VW + 12 || y < -12 || y > VH + 12) continue;
+      const fl = ((m.t >> 3) & 1), angry = m.cd === 0 && Math.hypot(p.x - m.x, p.y - m.y) < 96;
+      g.fillStyle = '#8a6aa8';
+      g.fillRect(x - 2, y - 2, 4, 4);
+      g.fillStyle = '#6a4a88';
+      if (fl) { g.fillRect(x - 6, y - 3, 4, 2); g.fillRect(x + 2, y - 3, 4, 2); g.fillRect(x - 7, y - 1, 2, 1); g.fillRect(x + 5, y - 1, 2, 1); }
+      else { g.fillRect(x - 6, y, 4, 2); g.fillRect(x + 2, y, 4, 2); g.fillRect(x - 7, y + 2, 2, 1); g.fillRect(x + 5, y + 2, 2, 1); }
+      g.fillRect(x - 2, y - 3, 1, 1); g.fillRect(x + 1, y - 3, 1, 1);
+      g.fillStyle = angry ? '#ff5040' : '#ffd070'; g.fillRect(x - 1, y - 1, 1, 1); g.fillRect(x + 1, y - 1, 1, 1);
     }
     if (!opts.noMole) drawMole(s, p, ox, oy);
     if (s.lost) { let k = 0; for (const m of s.lost) if (m.state === 'ride') { drawBuddy(Math.round(p.x - ox) - 4 + k * 6, Math.round(p.y - oy) - 12, s.f, false); k++; } }
