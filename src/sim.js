@@ -50,9 +50,9 @@ const solid = v => v !== AIR;
 const drillable = v => v === DIRT || v === ORE || v === GAS || v === LAVA || v === TREASURE || v === CORE;
 
 export function newGame(seed = 1) {
-  const s = { seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0 }, prevIn: 0, sold: 0 };
+  const s = { seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0 }, prevIn: 0, sold: 0, mile: 0 };
   genWorld(s);
-  s.p = { x: 20 * T + 8, y: (SURF - 1) * T + 10, w: 12, h: 12, vx: 0, vy: 0, ground: false, face: 1, drill: null, hull: UPS.hull.val[0], fuel: UPS.tank.val[0], cargo: [], hurt: 0, thrust: false };
+  s.p = { x: 20 * T + 8, y: (SURF - 1) * T + 10, w: 12, h: 12, vx: 0, vy: 0, ground: false, face: 1, drill: null, hull: UPS.hull.val[0], fuel: UPS.tank.val[0], cargo: [], hurt: 0, thrust: false, combo: 0, comboT: 0 };
   return s;
 }
 export const maxHull = s => UPS.hull.val[s.lv.hull];
@@ -70,6 +70,7 @@ export function step(s, inp) {
   s.f++;
   const p = s.p;
   if (p.hurt > 0) p.hurt--;
+  if (!p.drill && p.comboT > 0 && --p.comboT <= 0) p.combo = 0;
   const eng = UPS.engine.val[s.lv.engine];
   // 道具
   if (P & K.I1) useItem(s, 'repair');
@@ -101,7 +102,7 @@ export function step(s, inp) {
     if (vyBefore > 0) {
       p.ground = true;
       if (vyBefore > 5) { const dmg = Math.round((vyBefore - 5) * 10); hurt(s, dmg, '落ちた衝撃'); }
-      else if (!wasGround && vyBefore > 1.5) snd(s, 'land');
+      else if (!wasGround && vyBefore > 1.5) { snd(s, 'land'); fx(s, 'land', { x: p.x, y: p.y + p.h / 2 }); }
     }
     p.vy = 0;
   }
@@ -122,6 +123,9 @@ export function step(s, inp) {
   if (p.fuel <= 0 && !p.ground) { /* 落ちるだけ */ }
   if (p.fuel <= 0 && playerRow(s) >= SURF) rescue(s, '燃料が切れた');
   s.maxDepth = Math.max(s.maxDepth, depthM(playerRow(s)));
+  // 深さの節目（50m ごと）で村からごほうび
+  const m = Math.floor(s.maxDepth / 50);
+  if (m > s.mile) { s.mile = m; const bonus = m * 60; s.money += bonus; fx(s, 'mile', { m: m * 50, bonus }); snd(s, 'mile'); }
 }
 
 function collide(s, p, axis) {
@@ -160,7 +164,7 @@ function sideDrill(s, mx, hover = false) {
 function startDrill(s, c, r) {
   const v = tileAt(s, c, r), p = s.p;
   if (v === CORE && s.lv.drill < CORE_DRILL) { msg(s, `眠り鐘はかたい。ドリルを Lv${CORE_DRILL + 1} 以上にしよう`); snd(s, 'clank'); return; }
-  const dur = Math.max(6, Math.round(hardness(r) * (v === CORE ? 4 : 1) / UPS.drill.val[s.lv.drill]));
+  const dur = Math.max(5, Math.round(hardness(r) * (v === CORE ? 4 : 1) / UPS.drill.val[s.lv.drill] / (1 + 0.08 * p.combo)));
   p.drill = { c, r, t: 0, dur, x0: p.x, y0: p.y, x1: c * T + 8, y1: r * T + T - p.h / 2 - 0.01 };
   p.vx = p.vy = 0;
   snd(s, 'drill');
@@ -178,6 +182,7 @@ function updateDrill(s) {
     p.x = d.x1; p.y = d.r * T + 8 + (T / 2 - p.h / 2) - 0.01 - (T / 2 - p.h / 2);
     p.y = d.r * T + T - p.h / 2 - 0.01;
     p.ground = true;
+    p.combo = Math.min(6, p.combo + 1); p.comboT = 26;
     breakTile(s, d.c, d.r);
   }
 }
@@ -188,7 +193,7 @@ function breakTile(s, c, r) {
   const p = s.p;
   if (v === ORE || v === TREASURE) {
     const item = v === ORE ? { kind: 'ore', i: k, name: ORES[k].name, value: ORES[k].value } : { kind: 'treasure', name: TREASURES[k].name, value: TREASURES[k].value };
-    if (p.cargo.length < maxCargo(s)) { p.cargo.push(item); snd(s, v === ORE ? 'ore' : 'treasure'); fx(s, 'got', { x: c * T + 8, y: r * T, name: item.name, value: item.value, treasure: v === TREASURE }); }
+    if (p.cargo.length < maxCargo(s)) { p.cargo.push(item); snd(s, v === ORE ? 'ore' : 'treasure'); fx(s, 'got', { x: c * T + 8, y: r * T, name: item.name, value: item.value, treasure: v === TREASURE }); if (v === TREASURE || k >= 4) { snd(s, 'rare'); fx(s, 'rare', { x: c * T + 8, y: r * T + 8, col: v === ORE ? ORES[k].color : '#ffe080' }); } }
     else { msg(s, `荷台がいっぱいで ${item.name} を積めなかった`); snd(s, 'no'); }
   } else if (v === GAS) {
     hurt(s, 12 + Math.round((r - SURF) * 0.12), 'ガスの爆発'); fx(s, 'boom', { x: c * T + 8, y: r * T + 8 }); snd(s, 'boom');
@@ -262,7 +267,7 @@ export function refuel(s) {
 export function sellAll(s) {
   const v = cargoValue(s);
   if (!v) return 0;
-  s.money += v; s.earned += v; s.sold += s.p.cargo.length; s.p.cargo = [];
+  s.money += v; s.earned += v; s.sold += s.p.cargo.length; fx(s, 'sold', { v, n: s.p.cargo.length }); s.p.cargo = [];
   snd(s, 'sell');
   return v;
 }

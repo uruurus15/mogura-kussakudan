@@ -21,7 +21,7 @@ export function createRenderer(canvas) {
   const g = canvas.getContext('2d');
   g.imageSmoothingEnabled = false;
   const cam = { x: 0, y: 0, shake: 0 };
-  const parts = [], floats = [];
+  const parts = [], floats = [], rings = []; let flash = 0;
   // 光の穴（暗さのマスク）
   const dark = document.createElement('canvas'); dark.width = VW; dark.height = VH;
   const dg = dark.getContext('2d');
@@ -80,7 +80,7 @@ export function createRenderer(canvas) {
 
   function events(s) {
     for (const e of s.fx) {
-      if (e.t === 'dust') { const col = rgb(dirtRGB(e.r), 1.1); addPart(e.c * T + 8 + (Math.random() - 0.5) * 8, e.r * T + 4 + Math.random() * 8, 2, col, 1.2, 20); }
+      if (e.t === 'dust') { const col = rgb(dirtRGB(e.r), 1.1); addPart(e.c * T + 8 + (Math.random() - 0.5) * 8, e.r * T + 4 + Math.random() * 8, 2 + (s.p.combo >> 1), col, 1.2 + s.p.combo * 0.2, 20); if (s.p.combo >= 2) addPart((e.x + e.c * T + 8) / 2, (e.y + e.r * T + 8) / 2, s.p.combo - 1, '#ffe080', 2.2, 12, 0.05); }
       else if (e.t === 'break') {
         const col = e.v === ROCK ? '#9a98a0' : e.v === ORE ? ORES[e.k].color : e.v === LAVA ? '#ff8030' : rgb(dirtRGB(e.r), 1.1);
         addPart(e.c * T + 8, e.r * T + 8, 8, col, 1.8, 28);
@@ -89,6 +89,10 @@ export function createRenderer(canvas) {
       else if (e.t === 'lava') { addPart(e.x, e.y, 20, '#ff6020', 2.4, 36); cam.shake = 4; }
       else if (e.t === 'hurt') { cam.shake = Math.max(cam.shake, 4); floats.push({ x: e.x, y: e.y - 10, text: `-${e.dmg}`, life: 50, col: '#ff7070' }); }
       else if (e.t === 'win') { cam.shake = 12; }
+      else if (e.t === 'rare') { cam.shake = Math.max(cam.shake, 5); flash = 8; rings.push({ x: e.x, y: e.y, r: 4, life: 24, col: e.col }); addPart(e.x, e.y, 26, e.col, 3, 40, 0.05); addPart(e.x, e.y, 10, '#ffffff', 2, 26, 0); }
+      else if (e.t === 'land') addPart(e.x, e.y, 6, 'rgba(200,180,150,0.8)', 1, 18, 0.02);
+      else if (e.t === 'mile') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 26, text: `${e.m}m 到達！ +$${e.bonus}`, life: 110, col: '#ffe070', big: true }); }
+      else if (e.t === 'sold') { floats.push({ x: s.p.x, y: s.p.y - 20, text: `+$${e.v}`, life: 90, col: '#ffe070', big: true }); for (let i = 0; i < Math.min(40, 6 + e.n * 3); i++) parts.push({ x: s.p.x + (Math.random() - 0.5) * 30, y: s.p.y - 30 - Math.random() * 20, vx: (Math.random() - 0.5) * 1.5, vy: -1.5 - Math.random() * 2, life: 50, max: 50, col: Math.random() < 0.5 ? '#ffd040' : '#fff0a0', grav: 0.15 }); }
     }
   }
 
@@ -125,6 +129,7 @@ export function createRenderer(canvas) {
         }
         if (v === CORE) continue;
         g.drawImage(tileImg(v, r, s.sub[r * W + c], Math.floor(hash(c, r) * 4)), x, y);
+        if ((v === ORE && s.sub[r * W + c] >= 2) || v === TREASURE) { const ph = (f + Math.floor(hash(r, c) * 240)) % 120; if (ph < 10) { const k = ph < 5 ? ph : 10 - ph, sx2 = x + 3 + Math.floor(hash(c + 1, r) * 10), sy2 = y + 3 + Math.floor(hash(c, r + 1) * 10); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(sx2 - k, sy2, k * 2 + 1, 1); g.fillRect(sx2, sy2 - k, 1, k * 2 + 1); } }
       }
     }
     drawCore(s, ox, oy);
@@ -137,6 +142,10 @@ export function createRenderer(canvas) {
       g.globalAlpha = Math.min(1, q.life / q.max * 1.5); g.fillStyle = q.col; g.fillRect(Math.round(q.x - ox), Math.round(q.y - oy), 2, 2);
     }
     g.globalAlpha = 1;
+    for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.r += 2.2; q.life--; if (q.life <= 0) { rings.splice(i, 1); continue; } g.globalAlpha = q.life / 24; g.strokeStyle = q.col; g.lineWidth = 2; g.beginPath(); g.arc(q.x - ox, q.y - oy, q.r, 0, 7); g.stroke(); }
+    g.globalAlpha = 1; g.lineWidth = 1;
+    if (p.thrust && (f & 3) === 0) parts.push({ x: p.x + (Math.random() - 0.5) * 4, y: p.y + 10, vx: (Math.random() - 0.5) * 0.6, vy: 0.8, life: 26, max: 26, col: 'rgba(180,170,160,0.6)', grav: -0.03 });
+    if (parts.length > 500) parts.splice(0, parts.length - 500);
     // 暗さ（深いほど暗く、まわりだけ明るい）
     const depthT = Math.max(0, p.y / T - SURF);
     const darkA = Math.min(0.9, depthT * 0.012);
@@ -152,8 +161,9 @@ export function createRenderer(canvas) {
       // マグマは自分で光る
       for (let r = Math.max(r0, SURF); r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const v = s.g[r * W + c];
-        if (v !== LAVA && v !== CORE) continue;
-        const x = c * T + 8 - ox, y = r * T + 8 - oy, rr = v === CORE ? 40 : 22;
+        const rareOre = v === ORE && s.sub[r * W + c] >= 4;
+        if (v !== LAVA && v !== CORE && !rareOre) continue;
+        const x = c * T + 8 - ox, y = r * T + 8 - oy, rr = v === CORE ? 40 : rareOre ? 12 : 22;
         const g2 = dg.createRadialGradient(x, y, 2, x, y, rr);
         g2.addColorStop(0, 'rgba(0,0,0,0.85)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
         dg.fillStyle = g2; dg.fillRect(x - rr, y - rr, rr * 2, rr * 2);
@@ -166,16 +176,23 @@ export function createRenderer(canvas) {
       const t = floats[i]; t.life--; t.y -= 0.35;
       if (t.life <= 0) { floats.splice(i, 1); continue; }
       g.globalAlpha = Math.min(1, t.life / 20);
+      g.font = (t.big ? 'bold 11px' : '8px') + ' "BIZ UDPGothic", "Meiryo", sans-serif';
       g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillText(t.text, Math.round(t.x - ox) + 1, Math.round(t.y - oy) + 1);
       g.fillStyle = t.col; g.fillText(t.text, Math.round(t.x - ox), Math.round(t.y - oy));
     }
     g.globalAlpha = 1;
+    if (flash > 0) { g.fillStyle = `rgba(255,250,220,${flash / 40})`; g.fillRect(0, 0, VW, VH); flash--; }
     // 傷ついたとき画面のふちを赤く
     if (p.hurt > 0) { g.fillStyle = `rgba(255,40,40,${p.hurt / 20 * 0.25})`; g.fillRect(0, 0, VW, 3); g.fillRect(0, VH - 3, VW, 3); g.fillRect(0, 0, 3, VH); g.fillRect(VW - 3, 0, 3, VH); }
   }
 
   function drawSurface(s, ox, oy) {
     const gy = SURF * T - oy;
+    // 太陽と雲
+    g.fillStyle = 'rgba(255,250,220,0.9)'; g.beginPath(); g.arc(380 - ox * 0.05, gy - 70, 12, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,250,220,0.25)'; g.beginPath(); g.arc(380 - ox * 0.05, gy - 70, 20, 0, 7); g.fill();
+    const tt = performance.now() / 1000;
+    for (let i = 0; i < 6; i++) { const cx = ((i * 157 + tt * (4 + i)) % 700) - 100 - ox * 0.15, cy = gy - 50 - (i * 23 % 40); g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(cx, cy, 22, 6, 0, 0, 7); g.ellipse(cx + 12, cy - 4, 12, 6, 0, 0, 7); g.ellipse(cx - 10, cy - 2, 10, 5, 0, 0, 7); g.fill(); }
     // 遠くの山
     g.fillStyle = '#9cc0c8';
     for (let i = 0; i < 8; i++) { const x = i * 110 - (ox * 0.3) % 110 - 20, h = 26 + (i * 37 % 20); g.beginPath(); g.moveTo(x, gy); g.lineTo(x + 60, gy - h); g.lineTo(x + 120, gy); g.fill(); }

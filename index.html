@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>もぐら掘削団</title>
 <meta name="description" content="ドリル付きの小さな乗り物で地面を掘り、鉱石を売ってもぐら号を強くしながら、地の底の眠り鐘をめざす掘削ゲーム。ブラウザで遊べます。">
-<link rel="stylesheet" href="style.css?v=2026.12.20c">
-<script type="importmap">{"imports":{"./src/audio.js":"./src/audio.js?v=2026.12.20c","./src/data.js":"./src/data.js?v=2026.12.20c","./src/input.js":"./src/input.js?v=2026.12.20c","./src/main.js":"./src/main.js?v=2026.12.20c","./src/render.js":"./src/render.js?v=2026.12.20c","./src/sim.js":"./src/sim.js?v=2026.12.20c","./src/version.js":"./src/version.js?v=2026.12.20c"}}</script>
+<link rel="stylesheet" href="style.css?v=2026.12.20d">
+<script type="importmap">{"imports":{"./src/audio.js":"./src/audio.js?v=2026.12.20d","./src/data.js":"./src/data.js?v=2026.12.20d","./src/input.js":"./src/input.js?v=2026.12.20d","./src/main.js":"./src/main.js?v=2026.12.20d","./src/render.js":"./src/render.js?v=2026.12.20d","./src/sim.js":"./src/sim.js?v=2026.12.20d","./src/version.js":"./src/version.js?v=2026.12.20d"}}</script>
 </head>
 <body>
 <div id="wrap">
@@ -16,6 +16,7 @@
     <div id="top">
       <span class="stat">深さ <b id="depth">0m</b></span>
       <span class="stat money"><b id="money">$0</b></span>
+      <span class="stat combo" id="combo"></span>
       <span class="stat">燃料 <span class="bar"><i id="fuel-bar"></i></span><b id="fuel-n">0</b></span>
       <span class="stat">装甲 <span class="bar hull"><i id="hull-bar"></i></span><b id="hull-n">0</b></span>
       <span class="stat">荷台 <b id="cargo">0/0</b></span>
@@ -78,6 +79,6 @@
     <div class="menu row"><button id="b-res-title">タイトルへ</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=2026.12.20c"></script>
+<script type="module" src="src/main.js?v=2026.12.20d"></script>
 </body>
 </html>

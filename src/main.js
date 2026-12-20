@@ -37,7 +37,8 @@ function loadGame(o) {
   const g = newGame(1);
   Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt });
   g.g = unb64(o.g); g.sub = unb64(o.sub);
-  Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0 });
+  Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0 });
+  g.mile = Math.floor((o.maxDepth || 0) / 50);
   return g;
 }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ } }
@@ -173,10 +174,14 @@ onKey(code => {
 let toastT = 0;
 function toast(text, ms = 2600) { const m = $('msg'); m.textContent = text; m.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => m.classList.remove('on'), ms); }
 function bar(el, v, max, warn) { el.style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; el.classList.toggle('warn', v / max < warn); }
+let dispMoney = null;
 function hud() {
   const p = s.p;
   $('depth').textContent = depthM(playerRow(s)) + 'm';
-  $('money').textContent = '$' + s.money;
+  if (dispMoney === null || Math.abs(s.money - dispMoney) > 99999) dispMoney = s.money;
+  if (dispMoney !== s.money) dispMoney += Math.sign(s.money - dispMoney) * Math.max(1, Math.ceil(Math.abs(s.money - dispMoney) * 0.12));
+  $('money').textContent = '$' + dispMoney; $('money').classList.toggle('up', dispMoney < s.money);
+  $('combo').textContent = p.combo >= 2 ? `勢い ×${(1 + 0.08 * p.combo).toFixed(2)}` : '';
   bar($('fuel-bar'), p.fuel, maxFuel(s), 0.25); $('fuel-n').textContent = p.fuel.toFixed(1);
   bar($('hull-bar'), p.hull, maxHull(s), 0.3); $('hull-n').textContent = Math.max(0, Math.round(p.hull));
   $('cargo').textContent = `${p.cargo.length}/${maxCargo(s)}`;
@@ -193,6 +198,7 @@ function handleFx() {
     else if (e.t === 'msg') toast(e.text);
     else if (e.t === 'rescue') toast(`${e.why}… 村の人に引き上げてもらった（運び賃 $${e.fee}${e.lost ? `・積み荷 ${e.lost} 個をなくした` : ''}）`, 5000);
     else if (e.t === 'tele') toast('帰り札で地上へもどった', 2000);
+    else if (e.t === 'mile') toast(`深さ ${e.m}m にとどいた！ 村からごほうび $${e.bonus}`, 3200);
   }
   // 燃料が少ない知らせ
   const fr = s.p.fuel / maxFuel(s);

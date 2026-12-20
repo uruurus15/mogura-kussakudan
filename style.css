@@ -64,3 +64,5 @@ h2 { margin: 0 0 0.2em; font-weight: normal; font-size: 2em; color: #ffe9b0; let
 .srow button.up { background: #3e5a2a; }
 .srow button.go { background: #5a6a20; }
 #res-body .keys { margin: 0.4em auto; }
+
+#combo { color: #ffb060; } #money.up { color: #fff6a0; text-shadow: 0 0 6px #ffd040; }
