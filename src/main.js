@@ -205,6 +205,7 @@ function handleFx() {
     else if (e.t === 'msg') toast(e.text);
     else if (e.t === 'rescue') toast(`${e.why}… 村の人に引き上げてもらった（運び賃 $${e.fee}${e.lost ? `・積み荷 ${e.lost} 個をなくした` : ''}）`, 5000);
     else if (e.t === 'tele') toast('帰り札で地上へもどった', 2000);
+    else if (e.t === 'vein') toast(`${e.name}の鉱脈を掘り当てた！ まわりが${e.name}だらけ`, 2200);
     else if (e.t === 'first') toast(`図鑑に新しく「${e.name}」（${e.n}/${e.all}）　はじめての1つは売値2倍`, 2600);
     else if (e.t === 'bookDone') toast(`図鑑がそろった！ 村の博物館から $${e.bonus}`, 3600);
     else if (e.t === 'mile') toast(`深さ ${e.m}m にとどいた！ 村からごほうび $${e.bonus}`, 3200);

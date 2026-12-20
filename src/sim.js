@@ -55,6 +55,7 @@ export function newGame(seed = 1) {
   s.p = { x: 20 * T + 8, y: (SURF - 1) * T + 10, w: 12, h: 12, vx: 0, vy: 0, ground: false, face: 1, drill: null, hull: UPS.hull.val[0], fuel: UPS.tank.val[0], cargo: [], hurt: 0, thrust: false, combo: 0, comboT: 0 };
   return s;
 }
+export const VEIN_P = 0.05;
 export const BOOK_SIZE = ORES.length + TREASURES.length, BOOK_BONUS = 3000;
 export const maxHull = s => UPS.hull.val[s.lv.hull];
 export const maxFuel = s => UPS.tank.val[s.lv.tank];
@@ -203,6 +204,15 @@ function breakTile(s, c, r) {
     }
     if (p.cargo.length < maxCargo(s)) { p.cargo.push(item); snd(s, v === ORE ? 'ore' : 'treasure'); fx(s, 'got', { x: c * T + 8, y: r * T, name: item.name, value: item.value, treasure: v === TREASURE }); if (v === TREASURE || k >= 4) { snd(s, 'rare'); fx(s, 'rare', { x: c * T + 8, y: r * T + 8, col: v === ORE ? ORES[k].color : '#ffe080' }); } }
     else { msg(s, `荷台がいっぱいで ${item.name} を積めなかった`); snd(s, 'no'); }
+    if (v === ORE && rnd(s) < VEIN_P) { // 鉱脈
+      const tiles = [];
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+        if (Math.abs(dr) + Math.abs(dc) > 2 || (!dr && !dc)) continue;
+        const cc = c + dc, rr = r + dr; if (cc < 0 || cc >= W || rr <= SURF || rr >= H) continue;
+        const j = rr * W + cc; if (s.g[j] === DIRT && rnd(s) < 0.65) { s.g[j] = ORE; s.sub[j] = k; tiles.push([cc, rr]); }
+      }
+      if (tiles.length >= 2) { fx(s, 'vein', { x: c * T + 8, y: r * T + 8, tiles, col: ORES[k].color, name: ORES[k].name, n: tiles.length }); snd(s, 'rare'); }
+    }
   } else if (v === GAS) {
     hurt(s, 12 + Math.round((r - SURF) * 0.12), 'ガスの爆発'); fx(s, 'boom', { x: c * T + 8, y: r * T + 8 }); snd(s, 'boom');
   } else if (v === LAVA) {
