@@ -314,7 +314,8 @@ function frame(t) {
       if (s.over) { R.draw(s); finish(); mode = 'won'; break; }
     }
     if (t - lastSave > 30000) { lastSave = t; writeSave(); }
-    R.draw(s);
+    // 描画は進んだフレームだけ（粒の動きを描画の中で進めているので、120Hz などの画面で速くならないように）
+    if (n > 0) R.draw(s);
     hud();
   } else if (s && (mode === 'pause' || mode === 'shop' || mode === 'won' || mode === 'result')) { acc = 0; readInput(); R.draw(s); }
   else { acc = 0; readInput(); drawTitleBg(t); }
