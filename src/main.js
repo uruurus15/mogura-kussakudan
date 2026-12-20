@@ -28,14 +28,15 @@ function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (le
 function writeSave() {
   if (!s || s.over) return;
   try {
-    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
+    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, mark: s.mark || null, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
     localStorage.setItem(SAVE_KEY, JSON.stringify(o));
   } catch (e) { /* 無視 */ }
 }
 function readSave() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return o && o.v === 1 ? o : null; } catch (e) { return null; } }
 function loadGame(o) {
   const g = newGame(1);
-  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0 });
+  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0, mark: o.mark || null });
+  g.items = Object.assign({ repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0 }, g.items);
   g.g = unb64(o.g); g.sub = unb64(o.sub);
   Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0 });
   g.mile = Math.floor((o.maxDepth || 0) / 50);

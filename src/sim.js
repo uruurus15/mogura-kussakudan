@@ -69,7 +69,7 @@ const solid = v => v !== AIR;
 const drillable = v => v === DIRT || v === ORE || v === GAS || v === LAVA || v === TREASURE || v === CORE;
 
 export function newGame(seed = 1) {
-  const s = { book: {}, seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0 }, prevIn: 0, sold: 0, mile: 0 };
+  const s = { book: {}, seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0 }, prevIn: 0, sold: 0, mile: 0 };
   genWorld(s);
   s.p = { x: 20 * T + 8, y: (SURF - 1) * T + 10, w: 12, h: 12, vx: 0, vy: 0, ground: false, face: 1, drill: null, hull: UPS.hull.val[0], fuel: UPS.tank.val[0], cargo: [], hurt: 0, thrust: false, combo: 0, comboT: 0 };
   return s;
@@ -100,6 +100,8 @@ export function step(s, inp) {
   if (P & K.I2) useItem(s, 'fuel');
   if (P & K.I3) useItem(s, 'dyn');
   if (P & K.I4) useItem(s, 'tele');
+  if (P & K.I5) useItem(s, 'map');
+  if (s.mark && s.g[s.mark.r * W + s.mark.c] !== TREASURE) s.mark = null;
   if (p.drill) { updateDrill(s); return; }
   // 動く
   const mx = ((inp & K.R) ? 1 : 0) - ((inp & K.L) ? 1 : 0);
@@ -270,7 +272,15 @@ function rescue(s, why) {
 export function useItem(s, id) {
   const p = s.p;
   if (!s.items[id]) { msg(s, `${ITEMS[id].name}を持っていない`); snd(s, 'no'); return false; }
-  if (p.drill && id !== 'tele') return false;
+  if (p.drill && id !== 'tele' && id !== 'map') return false;
+  if (id === 'map') {
+    const pc = Math.floor(p.x / T), pr = Math.max(SURF, Math.floor(p.y / T));
+    let best = null, bd = 1e9;
+    for (let r = SURF; r < H; r++) for (let c = 0; c < W; c++) if (s.g[r * W + c] === TREASURE) { const d = Math.abs(c - pc) + Math.abs(r - pr) * 0.8 + (r < pr ? 30 : 0); if (d < bd) { bd = d; best = { c, r }; } }
+    if (!best) { msg(s, 'もう宝は残っていないようだ'); snd(s, 'no'); return false; }
+    s.items.map--; s.mark = best; msg(s, `地図に印: 深さ ${depthM(best.r)}m あたり`); snd(s, 'rare'); fx(s, 'mark', { x: best.c * T + 8, y: best.r * T + 8 });
+    return true;
+  }
   s.items[id]--;
   if (id === 'repair') { p.hull = Math.min(maxHull(s), p.hull + 40); snd(s, 'repair'); }
   else if (id === 'fuel') { p.fuel = Math.min(maxFuel(s), p.fuel + 8); snd(s, 'fuelup'); }

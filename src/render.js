@@ -91,6 +91,7 @@ export function createRenderer(canvas) {
       else if (e.t === 'win') { cam.shake = 12; }
       else if (e.t === 'rare') { cam.shake = Math.max(cam.shake, 5); flash = 8; rings.push({ x: e.x, y: e.y, r: 4, life: 24, col: e.col }); addPart(e.x, e.y, 26, e.col, 3, 40, 0.05); addPart(e.x, e.y, 10, '#ffffff', 2, 26, 0); }
       else if (e.t === 'land') addPart(e.x, e.y, 6, 'rgba(200,180,150,0.8)', 1, 18, 0.02);
+      else if (e.t === 'mark') rings.push({ x: e.x, y: e.y, r: 4, life: 40, col: '#ff6040' });
       else if (e.t === 'cave') { flash = 8; floats.push({ x: e.x, y: e.y - 10, text: `洞窟発見！ +$${e.bonus}`, life: 110, col: '#a0e8ff', big: true }); rings.push({ x: e.x, y: e.y, r: 6, life: 30, col: '#a0e8ff' }); }
       else if (e.t === 'vein') { cam.shake = Math.max(cam.shake, 4); flash = 6; for (const [vc, vr] of e.tiles) { rings.push({ x: vc * T + 8, y: vr * T + 8, r: 2, life: 22, col: e.col }); addPart(vc * T + 8, vr * T + 8, 6, e.col, 2, 30, 0.03); } floats.push({ x: e.x, y: e.y - 28, text: `${e.name}の鉱脈！ ×${e.n}`, life: 100, col: e.col, big: true }); }
       else if (e.t === 'first') { floats.push({ x: e.x, y: e.y - 22, text: `初発見！ ${e.name}`, life: 90, col: '#9ff0ff', big: true }); rings.push({ x: e.x, y: e.y + 8, r: 4, life: 26, col: '#9ff0ff' }); }
@@ -185,6 +186,21 @@ export function createRenderer(canvas) {
       g.fillStyle = t.col; g.fillText(t.text, Math.round(t.x - ox), Math.round(t.y - oy));
     }
     g.globalAlpha = 1;
+    // 宝の地図の印
+    if (s.mark) {
+      const mx = s.mark.c * T + 8 - ox, my = s.mark.r * T + 8 - oy, pul = 0.6 + 0.4 * Math.sin(s.f * 0.15);
+      if (mx > -8 && mx < VW + 8 && my > -8 && my < VH + 8) {
+        g.strokeStyle = `rgba(255,80,60,${pul})`; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(mx - 5, my - 5); g.lineTo(mx + 5, my + 5); g.moveTo(mx + 5, my - 5); g.lineTo(mx - 5, my + 5); g.stroke();
+        g.beginPath(); g.arc(mx, my, 9 + 2 * pul, 0, 6.28); g.stroke(); g.lineWidth = 1;
+      } else {
+        const px = p.x - ox, py = p.y - oy, a = Math.atan2(my - py, mx - px);
+        const ex = Math.max(14, Math.min(VW - 14, VW / 2 + Math.cos(a) * 200)), ey = Math.max(24, Math.min(VH - 14, VH / 2 + Math.sin(a) * 110));
+        g.save(); g.translate(ex, ey); g.rotate(a); g.fillStyle = `rgba(255,90,60,${pul})`;
+        g.beginPath(); g.moveTo(8, 0); g.lineTo(-5, -6); g.lineTo(-2, 0); g.lineTo(-5, 6); g.closePath(); g.fill(); g.restore();
+        g.fillStyle = '#ffd8c8'; g.font = '7px sans-serif'; g.textAlign = 'center'; g.fillText(`宝 ${Math.round(Math.hypot(s.mark.c * T + 8 - p.x, s.mark.r * T + 8 - p.y) / T)}マス`, ex, ey + 14); g.textAlign = 'left';
+      }
+    }
     if (flash > 0) { g.fillStyle = `rgba(255,250,220,${flash / 40})`; g.fillRect(0, 0, VW, VH); flash--; }
     // 傷ついたとき画面のふちを赤く
     if (p.hurt > 0) { g.fillStyle = `rgba(255,40,40,${p.hurt / 20 * 0.25})`; g.fillRect(0, 0, VW, 3); g.fillRect(0, VH - 3, VW, 3); g.fillRect(0, 0, 3, VH); g.fillRect(VW - 3, 0, 3, VH); }
