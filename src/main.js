@@ -63,7 +63,7 @@ click('b-how-back', () => show('title'));
 click('b-resume', () => show('play'));
 click('b-quit', () => { writeSave(); titleScreen(); });
 click('b-pause', () => { if (mode === 'play') show('pause'); });
-click('b-res-title', () => titleScreen());
+click('b-res-title', () => { s = null; titleScreen(); });
 click('b-shop-close', () => closeShop());
 for (const id of ['b-sound', 'b-sound2']) click(id, () => { audio.setOn(!audio.isOn()); soundLabel(); });
 function soundLabel() { for (const id of ['b-sound', 'b-sound2']) $(id).textContent = '音：' + (audio.isOn() ? 'あり' : 'なし'); }
@@ -166,7 +166,7 @@ onKey(code => {
       const n = bs[(i + d + bs.length) % bs.length]; if (n) n.focus({ preventScroll: true });
     }
   } else if (mode === 'howto' && code === 'Escape') show('title');
-  else if (mode === 'result' && code === 'Escape') titleScreen();
+  else if (mode === 'result' && code === 'Escape') { s = null; titleScreen(); }
 });
 
 // ---------- 表示 ----------
@@ -227,7 +227,7 @@ function frame(t) {
     if (t - lastSave > 30000) { lastSave = t; writeSave(); }
     R.draw(s);
     hud();
-  } else if (s && (mode === 'pause' || mode === 'shop' || mode === 'won')) { acc = 0; readInput(); R.draw(s); }
+  } else if (s && (mode === 'pause' || mode === 'shop' || mode === 'won' || mode === 'result')) { acc = 0; readInput(); R.draw(s); }
   else { acc = 0; readInput(); drawTitleBg(t); }
   requestAnimationFrame(frame);
 }
