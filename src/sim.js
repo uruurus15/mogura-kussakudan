@@ -64,6 +64,7 @@ function genWorld(s) {
     for (let cc = c - 1; cc <= c + 1; cc++) set(cc, r + 1, ROCK);
     return { c, r, name: NAMES[i], state: 'wait' };
   });
+  s.depot = depotAt(s.seed); carveDepot(s.depot, set);
   // 底: 眠り鐘のまわり
   const cr = H - 5, cc = Math.floor(W / 2);
   // 眠り鐘の間: 岩の床の上の小部屋
@@ -72,6 +73,13 @@ function genWorld(s) {
   for (let r = cr - 1; r <= cr; r++) for (let c = cc - 1; c <= cc + 1; c++) set(c, r, CORE);
   s.coreAt = { c: cc, r: cr };
   s.g = g; s.sub = sub;
+}
+// 地下の休み処: 深さの58%あたりの横7・縦3の小部屋（場所は種から決める。rnd は使わない）
+export const DEPOT_MUL = 2, DEPOT_SELL = 0.7;
+export function depotAt(seed) { const h = Math.imul((seed >>> 0) ^ 0x9e3779b9, 2654435761) >>> 0; return { c0: 3 + h % (W - 13), r: SURF + Math.floor((H - SURF - 12) * 0.58) + (h >>> 8) % 5 }; }
+export function carveDepot(d, set) {
+  for (let r = d.r - 2; r <= d.r; r++) for (let c = d.c0; c <= d.c0 + 6; c++) set(c, r, AIR);
+  for (let c = d.c0 - 1; c <= d.c0 + 7; c++) set(c, d.r + 1, ROCK);
 }
 export const tileAt = (s, c, r) => (c < 0 || c >= W || r >= H) ? WALL : r < 0 ? AIR : s.g[r * W + c];
 const solid = v => v !== AIR;
@@ -359,15 +367,29 @@ export function useItem(s, id) {
 }
 export function buildingHere(s) {
   const p = s.p;
+  const dp = depotHere(s); if (dp) return dp;
   if (playerRow(s) !== SURF - 1 || !p.ground) return null;
   const c = Math.floor(p.x / T);
   return BUILD.find(b => c >= b.c0 && c <= b.c1) || null;
 }
-export function refuel(s) {
+function depotHere(s) {
+  const d = s.depot, p = s.p; if (!d || !p.ground || playerRow(s) !== d.r) return null;
+  const c = Math.floor(p.x / T);
+  return c >= d.c0 && c <= d.c0 + 6 ? { id: 'depot', name: '地下の休み処' } : null;
+}
+export function depotSell(s) {
+  const v = Math.round(cargoValue(s) * DEPOT_SELL);
+  if (!v) return 0;
+  s.money += v; s.earned += v; s.sold += s.p.cargo.length; fx(s, 'sold', { v, n: s.p.cargo.length, depot: true }); s.p.cargo = [];
+  s.depotUsed = (s.depotUsed || 0) + 1; snd(s, 'sell');
+  return v;
+}
+export function refuel(s, mul = 1) {
   const need = maxFuel(s) - s.p.fuel;
   if (need < 0.05) return 0;
+  const FUEL_PRICE = BASE_FUEL * mul;
   const can = Math.min(need, s.money / FUEL_PRICE);
-  if (can < 3 && s.p.fuel < maxFuel(s) * 0.5) { s.p.fuel = maxFuel(s) * 0.5; fx(s, 'msg', { text: '村の人が燃料を少し分けてくれた' }); snd(s, 'fuelup'); return 0; }
+  if (mul === 1 && can < 3 && s.p.fuel < maxFuel(s) * 0.5) { s.p.fuel = maxFuel(s) * 0.5; fx(s, 'msg', { text: '村の人が燃料を少し分けてくれた' }); snd(s, 'fuelup'); return 0; }
   if (can <= 0) { snd(s, 'no'); return 0; }
   const cost = Math.ceil(can * FUEL_PRICE);
   s.money -= cost; s.p.fuel += can; snd(s, 'fuelup');
@@ -399,7 +421,8 @@ export function sellAll(s) {
   snd(s, 'sell');
   return v;
 }
-export function repair(s) {
+export function repair(s, mul = 1) {
+  const REPAIR_PRICE = BASE_REPAIR * mul;
   const need = maxHull(s) - s.p.hull;
   if (need <= 0) return 0;
   const can = Math.min(need, Math.floor(s.money / REPAIR_PRICE));
@@ -407,6 +430,7 @@ export function repair(s) {
   s.money -= can * REPAIR_PRICE; s.p.hull += can; snd(s, 'repair');
   return can * REPAIR_PRICE;
 }
+const BASE_FUEL = FUEL_PRICE, BASE_REPAIR = REPAIR_PRICE;
 export function buyUp(s, id) {
   const lv = s.lv[id], c = UPS[id].costs[lv + 1];
   if (c === undefined || s.money < c) { snd(s, 'no'); return false; }

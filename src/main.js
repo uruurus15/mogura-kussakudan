@@ -1,7 +1,7 @@
 // main.js — 画面・操作・ループ・店・保存
 import { villageLv, VILLAGE_MSG, TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { ACH, loadAch, saveAch, checkAch } from './ach.js';
-import { spawnMobs, newQuest, questHave, deliverQuest, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { spawnMobs, newQuest, questHave, deliverQuest, depotSell, depotAt, carveDepot, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
 import * as audio from './audio.js';
@@ -29,7 +29,7 @@ function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (le
 function writeSave() {
   if (!s || s.over) return;
   try {
-    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, mark: s.mark || null, lost: s.lost, crewHome: s.crewHome || 0, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
+    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, depot: s.depot, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, mark: s.mark || null, lost: s.lost, crewHome: s.crewHome || 0, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
     localStorage.setItem(SAVE_KEY, JSON.stringify(o));
   } catch (e) { /* 無視 */ }
 }
@@ -46,6 +46,11 @@ function loadGame(o) {
       for (let rr = m.r - 1; rr <= m.r; rr++) for (let cc = m.c - 1; cc <= m.c + 1; cc++) { g.g[rr * W + cc] = AIR; g.sub[rr * W + cc] = 0; }
       for (let cc = m.c - 1; cc <= m.c + 1; cc++) { g.g[(m.r + 1) * W + cc] = ROCK; g.sub[(m.r + 1) * W + cc] = 0; }
     }
+  }
+  if (o.depot) g.depot = o.depot;
+  else { // 休み処より前のセーブ: そのセーブの種から場所を決めて掘っておく
+    g.depot = depotAt(o.seed);
+    carveDepot(g.depot, (c, r, v) => { if (c >= 0 && c < W && r >= 0 && r < H) { g.g[r * W + c] = v; g.sub[r * W + c] = 0; } });
   }
   Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0 });
   g.mile = Math.floor((o.maxDepth || 0) / 50);
@@ -177,6 +182,13 @@ function renderShop() {
       box.appendChild(row(`<b>${u.name}</b> ${pips}<br><span class="dim">${u.desc}: ${now}${nx ? ' → ' + nx : '（最大）'}</span>${extra}`,
         btn(next === undefined ? '最大' : `$${next}`, () => { if (buyUp(s, id)) toast(`${u.name}を強くした`, 1500); }, next === undefined || s.money < next, 'up')));
     }
+  } else if (shopOpen === 'depot') {
+    const needF = maxFuel(s) - p.fuel, fullF = Math.ceil(needF * FUEL_PRICE * DEPOT_MUL), needH = maxHull(s) - p.hull;
+    box.appendChild(row('<span class="dim">地の底で店を開いているもぐらのおやじ。「ここまで運ぶのは骨でね、値は村の倍だよ」</span>', null));
+    box.appendChild(row(`燃料 <b>${p.fuel.toFixed(1)}</b> / ${maxFuel(s)}L　<span class="dim">1L $${FUEL_PRICE * DEPOT_MUL}</span>`, btn(needF < 0.05 ? '満タンです' : `満タン $${fullF}`, () => refuel(s, DEPOT_MUL), needF < 0.05 || s.money < FUEL_PRICE * DEPOT_MUL)));
+    box.appendChild(row(`装甲 <b>${Math.round(p.hull)}</b> / ${maxHull(s)}　<span class="dim">修理 1あたり $${REPAIR_PRICE * DEPOT_MUL}</span>`, btn(needH <= 0 ? '修理いらず' : `修理 $${needH * REPAIR_PRICE * DEPOT_MUL}`, () => repair(s, DEPOT_MUL), needH <= 0 || s.money < REPAIR_PRICE * DEPOT_MUL)));
+    const v = Math.round(cargoValue(s) * DEPOT_SELL);
+    box.appendChild(row(`荷台の鉱石 ${p.cargo.length}個　<span class="dim">ここでは村の ${Math.round(DEPOT_SELL * 100)}% で引き取り（村なら $${cargoValue(s)}）</span>`, btn(p.cargo.length ? `全部売る $${v}` : '空っぽ', () => { const w = depotSell(s); if (w) toast(`$${w} で引き取ってもらった`, 1800); }, !p.cargo.length, 'go')));
   } else if (shopOpen === 'items') {
     ITEM_KEYS.forEach((id, i) => {
       const it = ITEMS[id];

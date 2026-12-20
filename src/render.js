@@ -149,6 +149,34 @@ export function createRenderer(canvas) {
     }
     drawCore(s, ox, oy);
     // もぐら号
+    // 地下の休み処
+    if (s.depot) {
+      const d = s.depot, x0 = d.c0 * T - ox, yb = (d.r + 1) * T - oy;
+      if (x0 > -130 && x0 < VW + 10 && yb > -10 && yb < VH + 60) {
+        g.fillStyle = '#4a3424'; g.fillRect(x0 + 2, yb - 46, 108, 46);
+        g.fillStyle = '#5a4030'; for (let i = 0; i < 6; i++) g.fillRect(x0 + 2, yb - 44 + i * 8, 108, 6);
+        g.fillStyle = '#2a1c12'; for (const bx of [x0 + 4, x0 + 54, x0 + 104]) g.fillRect(bx, yb - 46, 4, 46);
+        g.fillStyle = '#3a2a1c'; g.fillRect(x0, yb - 48, 112, 3);
+        // 台と棚
+        g.fillStyle = '#7a5a3a'; g.fillRect(x0 + 62, yb - 14, 40, 14); g.fillStyle = '#9a7650'; g.fillRect(x0 + 60, yb - 16, 44, 3);
+        g.fillStyle = '#6a4a2e'; g.fillRect(x0 + 66, yb - 38, 32, 2); g.fillRect(x0 + 66, yb - 28, 32, 2);
+        const jar = ['#d84a2a', '#3a8ad8', '#e8c040', '#58b868'];
+        for (let i = 0; i < 4; i++) { g.fillStyle = jar[i]; g.fillRect(x0 + 68 + i * 8, yb - 44, 5, 6); g.fillRect(x0 + 69 + i * 8, yb - 34, 4, 6); }
+        // 燃料のたる
+        g.fillStyle = '#8a5a2a'; g.fillRect(x0 + 12, yb - 16, 12, 16); g.fillRect(x0 + 26, yb - 14, 11, 14);
+        g.fillStyle = '#5a3a1a'; g.fillRect(x0 + 12, yb - 12, 12, 2); g.fillRect(x0 + 12, yb - 5, 12, 2); g.fillRect(x0 + 26, yb - 10, 11, 2);
+        // おやじ（台の後ろのもぐら）
+        const bob = Math.sin(s.f * 0.06) > 0.7 ? 1 : 0;
+        g.fillStyle = '#6a5040'; g.beginPath(); g.ellipse(x0 + 82, yb - 20 + bob, 7, 6, 0, 0, 7); g.fill();
+        g.fillStyle = '#f0a8a0'; g.fillRect(x0 + 80, yb - 19 + bob, 4, 2);
+        g.fillStyle = '#1a1010'; g.fillRect(x0 + 78, yb - 23 + bob, 1, 1); g.fillRect(x0 + 85, yb - 23 + bob, 1, 1);
+        g.fillStyle = '#e8d0a0'; g.fillRect(x0 + 75, yb - 27 + bob, 14, 2); // 鉢巻
+        // 看板とちょうちん
+        g.fillStyle = '#e8dcc0'; g.fillRect(x0 + 40, yb - 42, 14, 16); g.fillStyle = '#3a2a1a'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText('休', x0 + 47, yb - 30);
+        const sw = Math.sin(s.f * 0.04) * 1.5;
+        g.fillStyle = '#e8603a'; g.beginPath(); g.ellipse(x0 + 8 + sw, yb - 34, 4, 5.5, 0, 0, 7); g.fill(); g.fillStyle = '#ffd090'; g.fillRect(x0 + 5 + sw, yb - 35, 6, 1);
+      }
+    }
     // 迷子の仲間（待っている）
     if (s.lost) for (const m of s.lost) if (m.state === 'wait') {
       const mx = m.c * T + 8 - ox, my = m.r * T + 10 - oy;
@@ -194,6 +222,7 @@ export function createRenderer(canvas) {
       const gr = dg.createRadialGradient(lx, ly, 10, lx, ly, rad);
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       dg.fillStyle = gr; dg.fillRect(0, 0, VW, VH);
+      if (s.depot) { const d = s.depot, x = d.c0 * T + 56 - ox, y = d.r * T - 6 - oy; if (x > -100 && x < VW + 100 && y > -100 && y < VH + 100) { const g3 = dg.createRadialGradient(x, y, 6, x, y, 78); g3.addColorStop(0, 'rgba(0,0,0,0.95)'); g3.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = g3; dg.fillRect(x - 78, y - 78, 156, 156); } }
       // マグマは自分で光る（光るきのこ・水晶も）
       for (let r = Math.max(r0, SURF); r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const v = s.g[r * W + c];
