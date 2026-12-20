@@ -357,16 +357,28 @@ export function createRenderer(canvas) {
     if (d) { dx = Math.sign(d.c * T + 8 - d.x0) || 0; dy = d.r * T > d.y0 ? 1 : 0; if (dy) dx = 0; }
     const shakeX = d ? ((f >> 1) & 1) : 0;
     const bx = x + shakeX;
-    // 噴射
+    const lv = s.lv || {}, back = -face;
+    // 噴射（エンジンが強いほど長く青い）
     if (p.thrust) {
-      const fl = 3 + ((f >> 1) & 3);
-      g.fillStyle = '#ffd060'; g.fillRect(bx - 2, y + 6, 4, fl);
-      g.fillStyle = '#ff7020'; g.fillRect(bx - 1, y + 6 + fl, 2, 2);
+      const fl = 3 + ((f >> 1) & 3) + Math.floor((lv.engine || 0) / 2), hot = (lv.engine || 0) >= 4;
+      g.fillStyle = hot ? '#a0e0ff' : '#ffd060'; g.fillRect(bx - 2, y + 6, 4, fl);
+      g.fillStyle = hot ? '#4080ff' : '#ff7020'; g.fillRect(bx - 1, y + 6 + fl, 2, 2);
     }
+    // 燃料タンク（背中の筒、強化で大きく）
+    { const tl = lv.tank || 0, th = 4 + Math.min(4, tl), tx = bx + back * 7 - (back < 0 ? 3 : 0);
+      g.fillStyle = '#8a8a98'; g.fillRect(tx, y - th + 3, 3, th); g.fillStyle = tl >= 3 ? '#d04040' : '#c8c8d8'; g.fillRect(tx, y - th + 3, 3, 1); }
+    // 荷台の箱（積んだ数だけ、最大4つ）
+    { const n = Math.min(4, Math.ceil((p.cargo || []).length / 3)); for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? '#a07040' : '#b88050'; g.fillRect(bx + back * 2 - 2 + (i % 2) * back * 3, y - 8 - Math.floor(i / 2) * 3, 3, 3); } }
     // 本体
-    g.fillStyle = p.hurt > 0 && (f & 2) ? '#ffffff' : '#e8a030';
+    const hl = lv.hull || 0, body = ['#e8a030', '#e8a030', '#e09028', '#d88020', '#c87018', '#b86010'][hl];
+    g.fillStyle = p.hurt > 0 && (f & 2) ? '#ffffff' : body;
     g.fillRect(bx - 6, y - 4, 12, 8);
     g.fillStyle = '#c07818'; g.fillRect(bx - 6, y + 2, 12, 2);
+    // 装甲の板と鋲
+    if (hl >= 2) { g.fillStyle = hl >= 4 ? '#5a6070' : '#8a8a98'; g.fillRect(bx - 6, y - 1, 12, 1); }
+    if (hl >= 1) { g.fillStyle = '#fff0c0'; for (let i = 0; i < Math.min(4, hl); i++) g.fillRect(bx - 5 + i * 3, y + 1, 1, 1); }
+    // 冷却器のひれ
+    if ((lv.rad || 0) >= 1) { g.fillStyle = '#70b0d8'; for (let i = 0; i < Math.min(3, lv.rad); i++) g.fillRect(bx + back * 6 - (back < 0 ? 1 : 0), y - 3 + i * 2, 1, 1); }
     // 窓ともぐら
     g.fillStyle = '#a8d8f0'; g.fillRect(bx - 3 + face, y - 7, 6, 4);
     g.fillStyle = '#6a4a3a'; g.fillRect(bx - 1 + face, y - 6, 3, 3);
@@ -377,8 +389,8 @@ export function createRenderer(canvas) {
     g.fillStyle = '#6a6470';
     for (let i = 0; i < 4; i++) g.fillRect(bx - 6 + i * 4 + ((f >> 2) & 1) * (Math.abs(p.vx) > 0.2 ? 1 : 0), y + 5, 2, 1);
     // ドリル
-    const spin = (f >> 1) & 1;
-    g.fillStyle = '#b8b8c8';
+    const spin = (f >> 1) & 1, dl = lv.drill || 0;
+    g.fillStyle = dl >= 4 ? '#90f0ff' : dl >= 2 ? '#f0c840' : '#b8b8c8';
     if (dy > 0) { g.fillRect(bx - 3, y + 7, 6, 2); g.fillRect(bx - 2, y + 9, 4, 2); g.fillRect(bx - 1, y + 11, 2, 2); g.fillStyle = '#787888'; g.fillRect(bx - 2 + spin, y + 8, 1, 3); }
     else { const sx = dx >= 0 ? 1 : -1; const ex = bx + sx * 6; g.fillRect(ex + (sx > 0 ? 0 : -2), y - 3, 2, 6); g.fillRect(ex + (sx > 0 ? 2 : -4), y - 2, 2, 4); g.fillRect(ex + (sx > 0 ? 4 : -5), y - 1, 1, 2); g.fillStyle = '#787888'; g.fillRect(ex + (sx > 0 ? 1 : -2), y - 2 + spin * 2, 2, 1); }
   }
