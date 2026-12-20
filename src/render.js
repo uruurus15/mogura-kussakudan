@@ -91,6 +91,8 @@ export function createRenderer(canvas) {
       else if (e.t === 'win') { cam.shake = 12; }
       else if (e.t === 'rare') { cam.shake = Math.max(cam.shake, 5); flash = 8; rings.push({ x: e.x, y: e.y, r: 4, life: 24, col: e.col }); addPart(e.x, e.y, 26, e.col, 3, 40, 0.05); addPart(e.x, e.y, 10, '#ffffff', 2, 26, 0); }
       else if (e.t === 'land') addPart(e.x, e.y, 6, 'rgba(200,180,150,0.8)', 1, 18, 0.02);
+      else if (e.t === 'first') { floats.push({ x: e.x, y: e.y - 22, text: `初発見！ ${e.name}`, life: 90, col: '#9ff0ff', big: true }); rings.push({ x: e.x, y: e.y + 8, r: 4, life: 26, col: '#9ff0ff' }); }
+      else if (e.t === 'bookDone') { flash = 14; floats.push({ x: s.p.x, y: s.p.y - 34, text: '図鑑そろった！', life: 140, col: '#ffe070', big: true }); }
       else if (e.t === 'mile') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 26, text: `${e.m}m 到達！ +$${e.bonus}`, life: 110, col: '#ffe070', big: true }); }
       else if (e.t === 'sold') { floats.push({ x: s.p.x, y: s.p.y - 20, text: `+$${e.v}`, life: 90, col: '#ffe070', big: true }); for (let i = 0; i < Math.min(40, 6 + e.n * 3); i++) parts.push({ x: s.p.x + (Math.random() - 0.5) * 30, y: s.p.y - 30 - Math.random() * 20, vx: (Math.random() - 0.5) * 1.5, vy: -1.5 - Math.random() * 2, life: 50, max: 50, col: Math.random() < 0.5 ? '#ffd040' : '#fff0a0', grav: 0.15 }); }
     }

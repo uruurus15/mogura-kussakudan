@@ -50,11 +50,12 @@ const solid = v => v !== AIR;
 const drillable = v => v === DIRT || v === ORE || v === GAS || v === LAVA || v === TREASURE || v === CORE;
 
 export function newGame(seed = 1) {
-  const s = { seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0 }, prevIn: 0, sold: 0, mile: 0 };
+  const s = { book: {}, seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0 }, prevIn: 0, sold: 0, mile: 0 };
   genWorld(s);
   s.p = { x: 20 * T + 8, y: (SURF - 1) * T + 10, w: 12, h: 12, vx: 0, vy: 0, ground: false, face: 1, drill: null, hull: UPS.hull.val[0], fuel: UPS.tank.val[0], cargo: [], hurt: 0, thrust: false, combo: 0, comboT: 0 };
   return s;
 }
+export const BOOK_SIZE = ORES.length + TREASURES.length, BOOK_BONUS = 3000;
 export const maxHull = s => UPS.hull.val[s.lv.hull];
 export const maxFuel = s => UPS.tank.val[s.lv.tank];
 export const maxCargo = s => UPS.cargo.val[s.lv.cargo];
@@ -193,6 +194,13 @@ function breakTile(s, c, r) {
   const p = s.p;
   if (v === ORE || v === TREASURE) {
     const item = v === ORE ? { kind: 'ore', i: k, name: ORES[k].name, value: ORES[k].value } : { kind: 'treasure', name: TREASURES[k].name, value: TREASURES[k].value };
+    const key = (v === ORE ? 'o' : 't') + k;
+    if (p.cargo.length < maxCargo(s) && !s.book[key]) {
+      s.book[key] = 1; item.value *= 2; item.first = true;
+      const n = Object.keys(s.book).length;
+      fx(s, 'first', { x: c * T + 8, y: r * T, name: item.name, n, all: BOOK_SIZE });
+      if (n === BOOK_SIZE) { s.money += BOOK_BONUS; s.earned += BOOK_BONUS; fx(s, 'bookDone', { bonus: BOOK_BONUS }); snd(s, 'mile'); }
+    }
     if (p.cargo.length < maxCargo(s)) { p.cargo.push(item); snd(s, v === ORE ? 'ore' : 'treasure'); fx(s, 'got', { x: c * T + 8, y: r * T, name: item.name, value: item.value, treasure: v === TREASURE }); if (v === TREASURE || k >= 4) { snd(s, 'rare'); fx(s, 'rare', { x: c * T + 8, y: r * T + 8, col: v === ORE ? ORES[k].color : '#ffe080' }); } }
     else { msg(s, `荷台がいっぱいで ${item.name} を積めなかった`); snd(s, 'no'); }
   } else if (v === GAS) {
