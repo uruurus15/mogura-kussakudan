@@ -300,8 +300,14 @@ export function createRenderer(canvas) {
     const n = nightness(s), d = duskness(s);
     let top = mixRGB('#6fa8dc', '#0e1630', n), bot = mixRGB('#cfe6f0', '#283a64', n);
     if (d > 0) { top = mixRGB(top, '#c0605a', d * 0.6); bot = mixRGB(bot, '#f0b070', d * 0.75); }
+    const rk = rainK(s);
+    if (rk > 0) { top = mixRGB(top, '#5a6470', rk * 0.7); bot = mixRGB(bot, '#8a949c', rk * 0.6); }
     return [top, bot];
   }
+  // 雨の日: 4日に1日ほど（最初の日はなし）。その日の朝から昼すぎまで降って、やんだあとに虹（見た目だけ）
+  function rainDay(s) { const n = Math.floor((s.f + DAY_F * 0.15) / DAY_F); if (n < 1) return false; let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) % 100 < 26; }
+  function rainK(s) { if (!rainDay(s)) return 0; const ph = dayPhase(s); return ph < 0.06 ? 0 : ph < 0.12 ? (ph - 0.06) / 0.06 : ph < 0.42 ? 1 : ph < 0.48 ? 1 - (ph - 0.42) / 0.06 : 0; }
+  function rainbowK(s) { if (!rainDay(s)) return 0; const ph = dayPhase(s); return ph < 0.46 || ph > 0.58 ? 0 : ph < 0.49 ? (ph - 0.46) / 0.03 : ph < 0.54 ? 1 : 1 - (ph - 0.54) / 0.04; }
   let meteorAnim = null;
   function drawMeteor(s, ox, oy) { // 空を横切って地面に落ちる光の筋
     const m = meteorAnim; if (!m) return; m.t++;
@@ -329,6 +335,18 @@ export function createRenderer(canvas) {
     if (moonK >= 0) { const x = 40 + moonK * 400 - ox * 0.05, y = gy - 40 - Math.sin(moonK * Math.PI) * 55; g.fillStyle = `rgba(240,240,220,${Math.min(1, night + 0.2)})`; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = skyCols(s)[0]; g.beginPath(); g.arc(x + 4, y - 2, 8, 0, 7); g.fill(); }
     const tt = performance.now() / 1000;
     for (let i = 0; i < 6; i++) { const cx = ((i * 157 + tt * (4 + i)) % 700) - 100 - ox * 0.15, cy = gy - 50 - (i * 23 % 40); g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(cx, cy, 22, 6, 0, 0, 7); g.ellipse(cx + 12, cy - 4, 12, 6, 0, 0, 7); g.ellipse(cx - 10, cy - 2, 10, 5, 0, 0, 7); g.fill(); }
+    // 雨雲と虹
+    const rk = rainK(s), bow = rainbowK(s);
+    if (rk > 0) {
+      g.fillStyle = `rgba(70,78,90,${rk * 0.35})`; g.fillRect(0, 0, VW, gy);
+      for (let i = 0; i < 9; i++) { const cx = ((i * 97 + tt * 3) % 640) - 80 - ox * 0.12, cy = gy - 110 - (i * 31 % 30); g.fillStyle = `rgba(96,104,116,${rk * 0.8})`; g.beginPath(); g.ellipse(cx, cy, 60, 16, 0, 0, 7); g.ellipse(cx + 34, cy + 6, 40, 13, 0, 0, 7); g.fill(); }
+    }
+    if (bow > 0) {
+      const bx = 300 - ox * 0.08, by = gy + 10, cols = ['#ff6060', '#ffa040', '#ffe060', '#60d070', '#50a0ff', '#7060d0', '#b060d0'];
+      g.lineWidth = 3;
+      for (let i = 0; i < cols.length; i++) { g.strokeStyle = cols[i]; g.globalAlpha = bow * 0.32; g.beginPath(); g.arc(bx, by, 150 - i * 3, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
+      g.globalAlpha = 1; g.lineWidth = 1;
+    }
     // 遠くの山
     g.fillStyle = '#9cc0c8';
     for (let i = 0; i < 8; i++) { const x = i * 110 - (ox * 0.3) % 110 - 20, h = 26 + (i * 37 % 20); g.beginPath(); g.moveTo(x, gy); g.lineTo(x + 60, gy - h); g.lineTo(x + 120, gy); g.fill(); }
@@ -393,6 +411,19 @@ export function createRenderer(canvas) {
         g.fillStyle = lg; g.fillRect(lx - 16, ly - 16, 32, 32);
         g.fillStyle = `rgba(230,80,50,${0.4 + 0.6 * lit})`; g.fillRect(lx - 2, ly - 3, 4, 5);
       }
+    }
+    // 雨の筋と地面のはね
+    const rk2 = rainK(s);
+    if (rk2 > 0) {
+      g.strokeStyle = `rgba(200,215,235,${0.45 * rk2})`; g.lineWidth = 1; g.beginPath();
+      const n = Math.round(110 * rk2);
+      for (let i = 0; i < n; i++) { const x = (hash(i, 31) * 520 + s.f * 1.2 - ox * 0.9) % 520 - 20, y = ((hash(i, 32) * gy * 1.4 + s.f * 7.5) % (gy + 10)) - 10; g.moveTo(x, y); g.lineTo(x - 2, y + 8); }
+      g.stroke();
+      g.fillStyle = `rgba(210,225,240,${0.55 * rk2})`;
+      for (let i = 0; i < Math.round(26 * rk2); i++) { const k = (s.f * 0.08 + hash(i, 33)) % 1, x = (hash(i, 34) * 520 + Math.floor(s.f * 0.08 + hash(i, 33)) * 137) % 500 - 10; if (k < 0.3) { g.fillRect(Math.round(x - k * 8), Math.round(gy - 3 - k * 6), 1, 1); g.fillRect(Math.round(x + k * 8), Math.round(gy - 3 - k * 6), 1, 1); } }
+      // 水たまり
+      g.fillStyle = `rgba(150,180,210,${0.35 * rk2})`;
+      for (let i = 0; i < 7; i++) { const x = (i * 211 + 40) % (W * T) - ox; g.beginPath(); g.ellipse(x, gy + 1, 10 + (i * 7 % 6), 1.6, 0, 0, 7); g.fill(); }
     }
   }
   function drawTree(x, gy, c, s) {
