@@ -34,7 +34,7 @@ function pollPad() {
     const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
     if (ax < -0.5) b |= K.L; if (ax > 0.5) b |= K.R; if (ay < -0.6) b |= K.U; if (ay > 0.6) b |= K.D;
     // 押した瞬間だけ知らせる（Y=入る、Start=ポーズ、LB/RB/LT/RT=道具）
-    const ev = [[3, 'KeyE'], [9, 'Escape'], [4, 'Digit1'], [5, 'Digit2'], [6, 'Digit3'], [7, 'Digit4']];
+    const ev = [[3, 'KeyE'], [9, 'Escape'], [0, 'PadA'], [1, 'PadB'], [12, 'PadUp'], [13, 'PadDown'], [4, 'Digit1'], [5, 'Digit2'], [6, 'Digit3'], [7, 'Digit4']];
     let now = 0;
     ev.forEach(([i], k) => { if (p.buttons[i] && p.buttons[i].pressed) now |= 1 << k; });
     ev.forEach(([, code], k) => { if ((now & (1 << k)) && !(padPrev & (1 << k))) { if (code.startsWith('Digit')) tapped.add(code); else emit(code, null); } });

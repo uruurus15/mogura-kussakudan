@@ -142,6 +142,18 @@ function flushSounds() { for (const e of s.fx) if (e.t === 'snd') audio.play(e.n
 // ---------- キー ----------
 onKey(code => {
   audio.unlock();
+  // メニューでは Enter / Space で選んでいるボタンを押す（遊んでいる間は Space が噴射なので既定の動きを止めている）
+  if (mode !== 'play' && (code === 'Enter' || code === 'Space' || code === 'PadA')) {
+    const a = document.activeElement;
+    if (a && a.tagName === 'BUTTON' && !a.disabled) { a.click(); return; }
+  }
+  if (code === 'PadB') code = mode === 'play' ? '' : 'Escape';
+  if (mode !== 'play' && (code === 'PadUp' || code === 'PadDown' || ((code === 'ArrowUp' || code === 'ArrowDown') && mode !== 'shop'))) {
+    const bs = [...document.querySelectorAll('.scr.on button:not([disabled])')];
+    const k = bs.indexOf(document.activeElement), d = (code === 'PadDown' || code === 'ArrowDown') ? 1 : -1;
+    const n = bs[(k + d + bs.length) % bs.length]; if (n) n.focus({ preventScroll: true });
+    return;
+  }
   if (mode === 'play') {
     if (code === 'Escape' || code === 'KeyP') show('pause');
     else if (code === 'KeyE' || code === 'Enter') { const b = buildingHere(s); if (b) openShop(b); }
@@ -154,6 +166,7 @@ onKey(code => {
       const n = bs[(i + d + bs.length) % bs.length]; if (n) n.focus({ preventScroll: true });
     }
   } else if (mode === 'howto' && code === 'Escape') show('title');
+  else if (mode === 'result' && code === 'Escape') titleScreen();
 });
 
 // ---------- 表示 ----------
@@ -214,8 +227,8 @@ function frame(t) {
     if (t - lastSave > 30000) { lastSave = t; writeSave(); }
     R.draw(s);
     hud();
-  } else if (s && (mode === 'pause' || mode === 'shop' || mode === 'won')) { acc = 0; R.draw(s); }
-  else { acc = 0; drawTitleBg(t); }
+  } else if (s && (mode === 'pause' || mode === 'shop' || mode === 'won')) { acc = 0; readInput(); R.draw(s); }
+  else { acc = 0; readInput(); drawTitleBg(t); }
   requestAnimationFrame(frame);
 }
 let titleS = null;

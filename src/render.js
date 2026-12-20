@@ -217,9 +217,11 @@ export function createRenderer(canvas) {
     const cc = s.coreAt.c, cr = s.coreAt.r;
     const x = (cc - 1) * T - ox, y = (cr - 1) * T - oy;
     if (x < -60 || x > VW + 60 || y < -60 || y > VH + 60) return;
-    if (s.over === 'win') return;
-    if (s.g[cr * W + cc] !== CORE) return;
-    const f = s.f, glow = 0.5 + 0.5 * Math.sin(f * 0.05);
+    const won = s.over === 'win';
+    if (!won && s.g[cr * W + cc] !== CORE) return;
+    const f = won ? Math.floor(performance.now() / 16) : s.f, glow = won ? 1 : 0.5 + 0.5 * Math.sin(f * 0.05);
+    g.save();
+    if (won) { g.translate(x + 24, y); g.rotate(Math.sin(f * 0.12) * 0.25); g.translate(-x - 24, -y); }
     // 鐘の形
     g.fillStyle = `rgba(255,220,120,${0.15 + glow * 0.15})`; g.beginPath(); g.ellipse(x + 24, y + 18, 34, 26, 0, 0, 7); g.fill();
     g.fillStyle = '#7a5a20'; g.fillRect(x + 20, y - 2, 8, 4);
@@ -228,6 +230,7 @@ export function createRenderer(canvas) {
     g.fillStyle = '#e8c060'; g.fillRect(x + 16, y + 6, 4, 18);
     g.fillStyle = '#a07828'; g.fillRect(x + 6, y + 27, 36, 4);
     g.fillStyle = '#7a5a20'; g.fillRect(x + 12, y + 16, 24, 2);
+    g.restore();
   }
 
   function drawMole(s, p, ox, oy) {
