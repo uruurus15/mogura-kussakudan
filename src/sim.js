@@ -106,7 +106,19 @@ export const maxHull = s => UPS.hull.val[s.lv.hull];
 export const maxFuel = s => UPS.tank.val[s.lv.tank];
 export const maxCargo = s => UPS.cargo.val[s.lv.cargo];
 export const crewMul = s => 1 + 0.05 * (s.crewHome || 0);
-export const cargoValue = s => Math.round(s.p.cargo.reduce((a, o) => a + o.value, 0) * crewMul(s));
+// 今日の高値: 日のめぐりごとに、行ったことのある深さで採れる鉱石から1種が 1.5倍で売れる（日の番号と種のハッシュで決める。rnd は使わない）
+export const HOT_MUL = 1.5;
+export const dayNo = s => Math.floor((s.f + DAY_F * 0.15) / DAY_F);
+export function updateHot(s) {
+  const d = dayNo(s);
+  if (s.hot && s.hot.day === d) return false;
+  const reach = ORES.map((o, i) => i).filter(i => ORES[i].depth <= Math.max(15, s.maxDepth));
+  const h = Math.imul(((d + 1) * 0x85ebca6b) ^ ((s.seed >>> 0) * 31), 2654435761) >>> 0;
+  s.hot = { day: d, i: reach[h % reach.length] };
+  return true;
+}
+export const itemValue = (s, o) => o.kind === 'ore' && s.hot && o.i === s.hot.i ? Math.round(o.value * HOT_MUL) : o.value;
+export const cargoValue = s => Math.round(s.p.cargo.reduce((a, o) => a + itemValue(s, o), 0) * crewMul(s));
 export function playerRow(s) { return Math.floor(s.p.y / T); }
 export function hardness(row) { const d = Math.max(0, row - SURF); return 16 + d * 0.22; }
 
@@ -149,6 +161,7 @@ export function step(s, inp) {
   if (P & K.I5) useItem(s, 'map');
   if (P & K.I6) useItem(s, 'lamp');
   if (s.lampT > 0 && --s.lampT === 0) msg(s, '鉱石ランプが消えた');
+  if (updateHot(s) && s.hot.day > 0) { msg(s, `夜が明けた。今日の高値は「${ORES[s.hot.i].name}」（売値 ${HOT_MUL}倍）`); fx(s, 'hot', { i: s.hot.i }); }
   if (s.mark && s.g[s.mark.r * W + s.mark.c] !== TREASURE) s.mark = null;
   // 流れ星: 夜ごとにひとつ、浅い所に「流れ星のかけら」が落ちる（場所は夜の番号のハッシュ。rnd は使わない）
   if ((s.f + DAY_F * 0.15) % DAY_F === Math.floor(DAY_F * METEOR_PH)) {

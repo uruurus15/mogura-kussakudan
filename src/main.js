@@ -1,7 +1,7 @@
 // main.js — 画面・操作・ループ・店・保存
 import { villageLv, VILLAGE_MSG, TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { ACH, loadAch, saveAch, checkAch } from './ach.js';
-import { spawnMobs, newQuest, questHave, deliverQuest, depotSell, depotAt, carveDepot, springAt, carveSpring, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { spawnMobs, newQuest, questHave, deliverQuest, itemValue, updateHot, HOT_MUL, depotSell, depotAt, carveDepot, springAt, carveSpring, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
 import * as audio from './audio.js';
@@ -169,10 +169,12 @@ function renderShop() {
       box.appendChild(row(`<b>村の頼みごと</b>　<span class="dim">${q.who}より</span><br><span style="color:${o.color}">${o.name}</span> を ${q.n}個ほしい（荷台に ${have}個）<br><span class="dim">ふつうに売ると $${o.value * q.n}</span>`,
         btn(have >= q.n ? `わたす $${q.reward}` : `$${q.reward}`, () => { const v = deliverQuest(s); if (v) toast(`${q.who}に${o.name}をわたした。お礼 $${v}`, 2200); }, have < q.n, 'go'))); }
     const groups = {};
-    for (const o of p.cargo) { groups[o.name] = groups[o.name] || { n: 0, v: 0 }; groups[o.name].n++; groups[o.name].v += o.value; }
+    updateHot(s);
+    if (s.hot) box.appendChild(row(`<span class="hot">今日の高値</span> ${ORES[s.hot.i].name}　<span class="dim">ふだんの ${HOT_MUL}倍（$${ORES[s.hot.i].value} → $${Math.round(ORES[s.hot.i].value * HOT_MUL)}）。夜が明けると変わる</span>`, null));
+    for (const o of p.cargo) { groups[o.name] = groups[o.name] || { n: 0, v: 0, hot: false }; groups[o.name].n++; groups[o.name].v += itemValue(s, o); if (itemValue(s, o) !== o.value) groups[o.name].hot = true; }
     const names = Object.keys(groups);
     if (!names.length) box.appendChild(row('<span class="dim">荷台は空っぽです。地面を掘って鉱石を集めてこよう</span>', null));
-    for (const n of names) box.appendChild(row(`${n} ×${groups[n].n}`, Object.assign(document.createElement('span'), { className: 'price', textContent: `$${groups[n].v}` })));
+    for (const n of names) box.appendChild(row(`${n} ×${groups[n].n}${groups[n].hot ? ' <span class="hot">高値</span>' : ''}`, Object.assign(document.createElement('span'), { className: 'price', textContent: `$${groups[n].v}` })));
     if (names.length) box.appendChild(row(`合計`, btn(`全部売る $${cargoValue(s)}`, () => { const v = sellAll(s); toast(`$${v} で売れた`, 1800); }, false, 'go')));
     box.appendChild(row(`<span class="dim">鉱石の買い取り値: ${ORES.map(o => `${o.name} $${o.value}`).join('・')}</span>`, null));
     box.appendChild(row(bookHtml(), null));
@@ -253,7 +255,7 @@ function hud() {
   bar($('hull-bar'), p.hull, maxHull(s), 0.3); $('hull-n').textContent = Math.max(0, Math.round(p.hull));
   $('cargo').textContent = `${p.cargo.length}/${maxCargo(s)}`;
   $('cargo').classList.toggle('full', p.cargo.length >= maxCargo(s));
-  $('items').innerHTML = ITEM_KEYS.map((id, i) => s.items[id] ? `<span title="${ITEMS[id].name}">${i + 1}:${ITEMS[id].name.slice(0, 2)}×${s.items[id]}</span>` : '').join('') + (s.lampT > 0 ? `<span class="lampon">ランプ ${Math.ceil(s.lampT / 60)}秒</span>` : '');
+  $('items').innerHTML = ITEM_KEYS.map((id, i) => s.items[id] ? `<span title="${ITEMS[id].name}">${i + 1}:${ITEMS[id].name.slice(0, 2)}×${s.items[id]}</span>` : '').join('') + (s.lampT > 0 ? `<span class="lampon">ランプ ${Math.ceil(s.lampT / 60)}秒</span>` : '') + (s.hot ? `<span class="hot" title="今日の高値（売値 ${HOT_MUL}倍）">高値 ${ORES[s.hot.i].name}</span>` : '');
   const b = mode === 'play' ? buildingHere(s) : null;
   const hint = $('hint');
   if (b) { hint.textContent = `E / Enter で「${b.name}」に入る`; hint.classList.add('on'); } else hint.classList.remove('on');

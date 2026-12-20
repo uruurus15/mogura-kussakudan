@@ -27,3 +27,4 @@
 - 2026.12.21j: 流れ星（夜ごとに1つ、日のめぐりの METEOR_PH=0.76 の瞬間。場所は夜の番号と depot/coreAt からのハッシュ＝rnd を使わない。深さ SURF+4〜+25 行に TREASURE sub3「流れ星のかけら」$1200、宝の印 s.mark が空なら付ける）。空を横切る光の筋→落ちた所が光る（render drawMeteor）、かけらは青白い星形で暗さの中で光る。TREASURES が4つに（図鑑も1つ増えた。地中の宝は min(2,…) で前と同じ）。DAY_F は data.js にも。
 - 2026.12.21: tests/render-smoke.mjs（tests/fakecanvas.mjs の偽の canvas に、ボットやでたらめな操作で進めながら描く。参照エラーや undefined の読み出しで止まらないかを見る）。test.js の最後で呼ぶ。にわもりで ししおどしの庭の描画が止まっていた不具合（SHISHI_R の import 忘れ）を受けて足した。この時点では不具合なし。
 - 2026.12.21k: 地下の温泉（s.spring = springAt(seed)、深さ32%あたり横5縦3、両わき下2段と床は岩。いちばん下の行にいると p.soak、装甲 +0.045/フレーム≒2.7/秒、はじめて入ると知らせ、fx soak）。お湯・湯気・岩風呂の縁・♨の看板、暗さに明かり。前のセーブは loadGame で掘る（spring と springSeen を保存）。テスト3本とも鐘、描画テスト OK。
+- 2026.12.21l: 今日の高値（updateHot: 日の番号 dayNo と seed のハッシュで、depth <= max(15, maxDepth) の鉱石から1種、HOT_MUL=1.5。itemValue で cargoValue に反映＝村でも休み処でも。夜明けに知らせ、HUD に「高値 ○」、買い取りの画面に行と「高値」札）。s.hot はセーブしない（読み込み後に同じ日なら同じものに決まる。その日のうちに深く潜っていると変わることはある）。
