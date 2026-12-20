@@ -1,5 +1,5 @@
 // render.js — 地層・もぐら号・光・粒の描画（480×270 の内部解像度）
-import { T, W, H, SURF, VW, VH, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, BUILD, depthM } from './data.js';
+import { villageLv, T, W, H, SURF, VW, VH, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, BUILD, depthM } from './data.js';
 
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -261,10 +261,46 @@ export function createRenderer(canvas) {
     for (let i = 0; i < 8; i++) { const x = i * 110 - (ox * 0.3) % 110 - 20, h = 26 + (i * 37 % 20); g.beginPath(); g.moveTo(x, gy); g.lineTo(x + 60, gy - h); g.lineTo(x + 120, gy); g.fill(); }
     g.fillStyle = '#86b07a';
     for (let i = 0; i < 12; i++) { const x = i * 70 - (ox * 0.6) % 70 - 20; g.beginPath(); g.ellipse(x + 35, gy, 40, 12 + (i * 13 % 7), 0, Math.PI, 0); g.fill(); }
+    const vl = villageLv(s.earned || 0);
+    // 木（後ろ）
+    if (vl >= 2) for (const c of [1, 9.5, 21.5, 31, 38.5]) drawTree(c * T - ox, gy, c, s);
+    // 新しい家（少し奥に）
+    if (vl >= 3) drawHouse(18 * T - ox, gy);
     // 草の帯
     g.fillStyle = '#5a9a40'; g.fillRect(-ox, gy - 2, W * T, 3);
     // 建物
     for (const b of BUILD) drawBuilding(b, b.c0 * T - ox, gy, b.c1 - b.c0 + 1, s);
+    // 工房の煙突のけむり
+    { const bx = 27.2 * T - ox, by = gy - 40; for (let i = 0; i < 5; i++) { const k = ((s.f * 0.6 + i * 24) % 120) / 120; g.fillStyle = `rgba(220,220,225,${0.45 * (1 - k)})`; g.beginPath(); g.arc(bx + Math.sin(k * 6 + i) * 3 + k * 10, by - k * 40, 2 + k * 5, 0, 7); g.fill(); } }
+    // 鳥（昼だけ）
+    if (nightness(s) < 0.5) for (let i = 0; i < 3; i++) { const x = ((s.f * (0.35 + i * 0.07) + i * 170) % 620) - 70 - ox * 0.1, y = gy - 70 - i * 14 + Math.sin(s.f * 0.03 + i) * 4, fl = Math.sin(s.f * 0.25 + i * 2) * 2; g.strokeStyle = 'rgba(40,40,50,0.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 3, y - fl); g.lineTo(x, y); g.lineTo(x + 3, y - fl); g.stroke(); }
+    // 花壇と柵
+    if (vl >= 1) {
+      for (const [c0, c1] of [[7.2, 10.6], [29.2, 32.6]]) {
+        const x0 = c0 * T - ox, x1 = c1 * T - ox;
+        g.fillStyle = '#7a5a3a'; for (let x = x0; x <= x1; x += 7) g.fillRect(Math.round(x), gy - 7, 2, 7); g.fillRect(Math.round(x0), gy - 6, Math.round(x1 - x0) + 2, 1); g.fillRect(Math.round(x0), gy - 3, Math.round(x1 - x0) + 2, 1);
+        const cols = ['#e05050', '#f0c040', '#e070c0', '#ffffff', '#f08a30'];
+        for (let i = 0; i < 9; i++) { const x = x0 + 3 + i * (x1 - x0 - 6) / 8, h = 2 + ((i * 5) % 3); g.fillStyle = '#4a8a30'; g.fillRect(Math.round(x), gy - h - 1, 1, h + 1); g.fillStyle = cols[(i + Math.round(c0)) % cols.length]; g.fillRect(Math.round(x) - 1, gy - h - 3, 3, 2); }
+      }
+    }
+    // ベンチ
+    if (vl >= 2) { const x = 16 * T - ox; g.fillStyle = '#8a5a30'; g.fillRect(x, gy - 6, 16, 2); g.fillRect(x, gy - 10, 16, 2); g.fillStyle = '#5a3a20'; g.fillRect(x + 1, gy - 6, 2, 6); g.fillRect(x + 13, gy - 6, 2, 6); }
+    // もぐら号の像と旗
+    if (vl >= 4) {
+      const x = 22.5 * T - ox;
+      g.fillStyle = '#a8a8a0'; g.fillRect(x - 9, gy - 8, 18, 8); g.fillStyle = '#c8c8c0'; g.fillRect(x - 9, gy - 8, 18, 2);
+      g.fillStyle = '#d8a838'; g.fillRect(x - 7, gy - 20, 12, 10); g.fillStyle = '#f0c858'; g.fillRect(x - 7, gy - 20, 12, 2);
+      g.fillStyle = '#b8b8c0'; g.beginPath(); g.moveTo(x + 5, gy - 18); g.lineTo(x + 11, gy - 15); g.lineTo(x + 5, gy - 12); g.fill();
+      g.fillStyle = '#d8a838'; g.fillRect(x - 3, gy - 24, 5, 4);
+      const sh = 0.5 + 0.5 * Math.sin(s.f * 0.05); g.fillStyle = `rgba(255,250,200,${0.5 * sh})`; g.fillRect(x - 6, gy - 19, 2, 2);
+      // 旗（買い取り所と工房のあいだ・工房と道具屋のあいだ）
+      for (const [a, b] of [[14.5, 24.2], [28.8, 33.2]]) {
+        const xa = a * T - ox, xb = b * T - ox, ya = gy - 34;
+        g.strokeStyle = 'rgba(80,60,40,0.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(xa, ya); g.quadraticCurveTo((xa + xb) / 2, ya + 12, xb, ya); g.stroke();
+        const n = Math.max(3, Math.round((xb - xa) / 12));
+        for (let i = 1; i < n; i++) { const k = i / n, x = xa + (xb - xa) * k, y = ya + 12 * 2 * k * (1 - k) * 2 * 0.5 + 1, sw = Math.sin(s.f * 0.08 + i) * 1; g.fillStyle = ['#e05050', '#f0c040', '#4a90d0', '#5ab050'][i % 4]; g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x + 3, y); g.lineTo(x + sw, y + 6); g.fill(); }
+      }
+    }
     // 村の人と、連れ帰った仲間
     drawVillagers(s, ox, gy);
     // 夜は全体を暗く、窓とちょうちんに灯
@@ -285,6 +321,20 @@ export function createRenderer(canvas) {
         g.fillStyle = `rgba(230,80,50,${0.4 + 0.6 * lit})`; g.fillRect(lx - 2, ly - 3, 4, 5);
       }
     }
+  }
+  function drawTree(x, gy, c, s) {
+    x = Math.round(x); const sw = Math.sin(s.f * 0.02 + c) * 1;
+    g.fillStyle = '#6a4a2a'; g.fillRect(x - 2, gy - 16, 4, 16);
+    g.fillStyle = '#3f7a34'; g.beginPath(); g.arc(x + sw, gy - 22, 10, 0, 7); g.arc(x - 6 + sw, gy - 17, 7, 0, 7); g.arc(x + 6 + sw, gy - 17, 7, 0, 7); g.fill();
+    g.fillStyle = '#5a9a44'; g.beginPath(); g.arc(x - 3 + sw, gy - 25, 5, 0, 7); g.fill();
+  }
+  function drawHouse(x, gy) {
+    x = Math.round(x); const y = gy - 22;
+    g.fillStyle = '#d8c8a8'; g.fillRect(x, y, 30, 22);
+    g.fillStyle = '#a04a3a'; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 15, y - 12); g.lineTo(x + 34, y); g.fill();
+    g.fillStyle = '#6a4a2a'; g.fillRect(x + 4, y + 9, 7, 13);
+    g.fillStyle = '#8ac0e0'; g.fillRect(x + 17, y + 6, 8, 7); g.fillStyle = '#6a4a2a'; g.fillRect(x + 20, y + 6, 1, 7); g.fillRect(x + 17, y + 9, 8, 1);
+    g.fillStyle = '#7a3a2a'; g.fillRect(x + 23, y - 9, 4, 6);
   }
   function drawVillagers(s, ox, gy) {
     const t = s.f;

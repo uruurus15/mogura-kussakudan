@@ -50,6 +50,10 @@ export const BUILD = [
   { id: 'shop', name: '工房（強化と修理）', c0: 24, c1: 28 },
   { id: 'items', name: '道具屋', c0: 33, c1: 36 },
 ];
+// 村の育ち: 稼いだ合計で村がにぎやかになる
+export const VILLAGE = [1500, 8000, 30000, 80000];
+export const VILLAGE_MSG = ['村に花壇と柵ができた', '村に木が植わり、ベンチが置かれた', '村に新しい家が建った', '広場にもぐら号の像が建ち、旗が飾られた'];
+export const villageLv = earned => VILLAGE.filter(v => earned >= v).length;
 export const FUEL_PRICE = 3, REPAIR_PRICE = 4;
 export const CORE_DRILL = 3; // 眠り鐘を掘るのに要るドリルの段（0 始まり）
 

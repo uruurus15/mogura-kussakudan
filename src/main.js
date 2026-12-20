@@ -1,5 +1,5 @@
 // main.js — 画面・操作・ループ・店・保存
-import { TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
+import { villageLv, VILLAGE_MSG, TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { ACH, loadAch, saveAch, checkAch } from './ach.js';
 import { spawnMobs, newQuest, questHave, deliverQuest, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
@@ -242,8 +242,10 @@ function hud() {
   if (b) { hint.textContent = `E / Enter で「${b.name}」に入る`; hint.classList.add('on'); } else hint.classList.remove('on');
 }
 
+let villageSeen = null;
 function handleFx() {
   if (s.fx.length || s.f % 30 === 0) achieve(new Set(s.fx.map(e => e.t)));
+  { const vl = villageLv(s.earned || 0); if (villageSeen === null || villageSeen.s !== s) villageSeen = { s, vl }; else if (vl > villageSeen.vl) { villageSeen.vl = vl; toast(`🏡 ${VILLAGE_MSG[vl - 1]}（稼いだ合計 $${(s.earned || 0).toLocaleString()}）`, 3200); } }
   for (const e of s.fx) {
     if (e.t === 'snd') audio.play(e.n);
     else if (e.t === 'msg') toast(e.text);
