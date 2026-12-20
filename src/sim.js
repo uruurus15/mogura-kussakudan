@@ -1,5 +1,5 @@
 // sim.js — 世界の生成と、掘る・飛ぶ・売るの中身（60Hz 固定・DOM 非依存）
-import { T, W, H, SURF, K, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, TREASURES, UPS, ITEMS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, depthM } from './data.js';
+import { LAMP_T, T, W, H, SURF, K, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, TREASURES, UPS, ITEMS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, depthM } from './data.js';
 export { K };
 
 function rnd(s) { let t = (s.seed += 0x6D2B79F5) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -77,7 +77,7 @@ const solid = v => v !== AIR;
 const drillable = v => v === DIRT || v === ORE || v === GAS || v === LAVA || v === TREASURE || v === CORE;
 
 export function newGame(seed = 1) {
-  const s = { book: {}, seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0 }, prevIn: 0, sold: 0, mile: 0 };
+  const s = { book: {}, seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0, lamp: 0 }, prevIn: 0, sold: 0, mile: 0 };
   genWorld(s);
   s.p = { x: 20 * T + 8, y: (SURF - 1) * T + 10, w: 12, h: 12, vx: 0, vy: 0, ground: false, face: 1, drill: null, hull: UPS.hull.val[0], fuel: UPS.tank.val[0], cargo: [], hurt: 0, thrust: false, combo: 0, comboT: 0 };
   return s;
@@ -120,6 +120,8 @@ export function step(s, inp) {
   if (P & K.I3) useItem(s, 'dyn');
   if (P & K.I4) useItem(s, 'tele');
   if (P & K.I5) useItem(s, 'map');
+  if (P & K.I6) useItem(s, 'lamp');
+  if (s.lampT > 0 && --s.lampT === 0) msg(s, '鉱石ランプが消えた');
   if (s.mark && s.g[s.mark.r * W + s.mark.c] !== TREASURE) s.mark = null;
   if (p.drill) { updateDrill(s); return; }
   // 動く
@@ -291,7 +293,8 @@ function rescue(s, why) {
 export function useItem(s, id) {
   const p = s.p;
   if (!s.items[id]) { msg(s, `${ITEMS[id].name}を持っていない`); snd(s, 'no'); return false; }
-  if (p.drill && id !== 'tele' && id !== 'map') return false;
+  if (p.drill && id !== 'tele' && id !== 'map' && id !== 'lamp') return false;
+  if (id === 'lamp') { s.items.lamp--; s.lampT = LAMP_T; msg(s, '鉱石ランプをともした（30秒）'); snd(s, 'rare'); fx(s, 'lamp', { x: p.x, y: p.y }); return true; }
   if (id === 'map') {
     const pc = Math.floor(p.x / T), pr = Math.max(SURF, Math.floor(p.y / T));
     let best = null, bd = 1e9;

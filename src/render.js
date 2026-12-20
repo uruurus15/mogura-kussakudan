@@ -93,6 +93,7 @@ export function createRenderer(canvas) {
       else if (e.t === 'land') addPart(e.x, e.y, 6, 'rgba(200,180,150,0.8)', 1, 18, 0.02);
       else if (e.t === 'crewFound') { floats.push({ x: e.x, y: e.y - 12, text: `${e.name}を見つけた！`, life: 100, col: '#ffe8a0', big: true }); rings.push({ x: e.x, y: e.y, r: 4, life: 30, col: '#ffe8a0' }); }
       else if (e.t === 'crewHome') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 30, text: `${e.name}が帰った！ +$${e.pay}`, life: 120, col: '#ffe070', big: true }); }
+      else if (e.t === 'lamp') rings.push({ x: e.x, y: e.y, r: 6, life: 50, col: '#ffe080' });
       else if (e.t === 'mark') rings.push({ x: e.x, y: e.y, r: 4, life: 40, col: '#ff6040' });
       else if (e.t === 'cave') { flash = 8; floats.push({ x: e.x, y: e.y - 10, text: `洞窟発見！ +$${e.bonus}`, life: 110, col: '#a0e8ff', big: true }); rings.push({ x: e.x, y: e.y, r: 6, life: 30, col: '#a0e8ff' }); }
       else if (e.t === 'vein') { cam.shake = Math.max(cam.shake, 4); flash = 6; for (const [vc, vr] of e.tiles) { rings.push({ x: vc * T + 8, y: vr * T + 8, r: 2, life: 22, col: e.col }); addPart(vc * T + 8, vr * T + 8, 6, e.col, 2, 30, 0.03); } floats.push({ x: e.x, y: e.y - 28, text: `${e.name}の鉱脈！ ×${e.n}`, life: 100, col: e.col, big: true }); }
@@ -169,14 +170,14 @@ export function createRenderer(canvas) {
       dg.clearRect(0, 0, VW, VH);
       dg.fillStyle = `rgba(6,4,10,${darkA})`; dg.fillRect(0, 0, VW, VH);
       dg.globalCompositeOperation = 'destination-out';
-      const lx = p.x - ox, ly = p.y - oy, rad = 92 + (opts.light || 0);
+      const lx = p.x - ox, ly = p.y - oy, rad = 92 + (opts.light || 0) + (s.lampT > 0 ? 70 * Math.min(1, s.lampT / 60) : 0);
       const gr = dg.createRadialGradient(lx, ly, 10, lx, ly, rad);
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       dg.fillStyle = gr; dg.fillRect(0, 0, VW, VH);
       // マグマは自分で光る
       for (let r = Math.max(r0, SURF); r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const v = s.g[r * W + c];
-        const rareOre = v === ORE && s.sub[r * W + c] >= 4;
+        const rareOre = v === ORE && (s.sub[r * W + c] >= 4 || s.lampT > 0);
         if (v !== LAVA && v !== CORE && !rareOre) continue;
         const x = c * T + 8 - ox, y = r * T + 8 - oy, rr = v === CORE ? 40 : rareOre ? 12 : 22;
         const g2 = dg.createRadialGradient(x, y, 2, x, y, rr);

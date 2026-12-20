@@ -83,3 +83,5 @@ h2 { margin: 0 0 0.2em; font-weight: normal; font-size: 2em; color: #ffe9b0; let
 #achpop.go { animation: achpop 2.5s ease both; }
 @keyframes achpop { 0% { opacity: 0; transform: translateX(20px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(10px); } }
 #scr-ach { background: rgba(14,10,6,0.86); }
+
+.lampon { color: #ffe080; text-shadow: 0 0 6px rgba(255,224,128,0.7); }
