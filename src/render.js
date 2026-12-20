@@ -91,6 +91,8 @@ export function createRenderer(canvas) {
       else if (e.t === 'win') { cam.shake = 12; }
       else if (e.t === 'rare') { cam.shake = Math.max(cam.shake, 5); flash = 8; rings.push({ x: e.x, y: e.y, r: 4, life: 24, col: e.col }); addPart(e.x, e.y, 26, e.col, 3, 40, 0.05); addPart(e.x, e.y, 10, '#ffffff', 2, 26, 0); }
       else if (e.t === 'land') addPart(e.x, e.y, 6, 'rgba(200,180,150,0.8)', 1, 18, 0.02);
+      else if (e.t === 'crewFound') { floats.push({ x: e.x, y: e.y - 12, text: `${e.name}を見つけた！`, life: 100, col: '#ffe8a0', big: true }); rings.push({ x: e.x, y: e.y, r: 4, life: 30, col: '#ffe8a0' }); }
+      else if (e.t === 'crewHome') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 30, text: `${e.name}が帰った！ +$${e.pay}`, life: 120, col: '#ffe070', big: true }); }
       else if (e.t === 'mark') rings.push({ x: e.x, y: e.y, r: 4, life: 40, col: '#ff6040' });
       else if (e.t === 'cave') { flash = 8; floats.push({ x: e.x, y: e.y - 10, text: `洞窟発見！ +$${e.bonus}`, life: 110, col: '#a0e8ff', big: true }); rings.push({ x: e.x, y: e.y, r: 6, life: 30, col: '#a0e8ff' }); }
       else if (e.t === 'vein') { cam.shake = Math.max(cam.shake, 4); flash = 6; for (const [vc, vr] of e.tiles) { rings.push({ x: vc * T + 8, y: vr * T + 8, r: 2, life: 22, col: e.col }); addPart(vc * T + 8, vr * T + 8, 6, e.col, 2, 30, 0.03); } floats.push({ x: e.x, y: e.y - 28, text: `${e.name}の鉱脈！ ×${e.n}`, life: 100, col: e.col, big: true }); }
@@ -139,7 +141,14 @@ export function createRenderer(canvas) {
     }
     drawCore(s, ox, oy);
     // もぐら号
+    // 迷子の仲間（待っている）
+    if (s.lost) for (const m of s.lost) if (m.state === 'wait') {
+      const mx = m.c * T + 8 - ox, my = m.r * T + 10 - oy;
+      if (mx < -20 || mx > VW + 20 || my < -20 || my > VH + 20) continue;
+      drawBuddy(mx, my, s.f, true);
+    }
     if (!opts.noMole) drawMole(s, p, ox, oy);
+    if (s.lost) { let k = 0; for (const m of s.lost) if (m.state === 'ride') { drawBuddy(Math.round(p.x - ox) - 4 + k * 6, Math.round(p.y - oy) - 12, s.f, false); k++; } }
     // 粒
     for (let i = parts.length - 1; i >= 0; i--) {
       const q = parts[i]; q.x += q.vx; q.y += q.vy; q.vy += q.grav; q.vx *= 0.97; q.life--;
@@ -270,6 +279,17 @@ export function createRenderer(canvas) {
     g.restore();
   }
 
+  function drawBuddy(x, y, f, waving) {
+    g.fillStyle = '#6a4a3a'; g.fillRect(x - 3, y - 4, 6, 6);
+    g.fillStyle = '#ffb0a0'; g.fillRect(x - 1, y - 2, 2, 1);
+    g.fillStyle = '#000'; g.fillRect(x - 2, y - 3, 1, 1); g.fillRect(x + 1, y - 3, 1, 1);
+    g.fillStyle = '#e8c030'; g.fillRect(x - 3, y - 6, 6, 2); g.fillStyle = '#fff6b0'; g.fillRect(x - 1, y - 7, 2, 1);
+    if (waving) {
+      const up = (f >> 4) & 1; g.fillStyle = '#6a4a3a'; g.fillRect(x + 3, y - 4 - up * 2, 2, 2);
+      g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(x - 3, y - 17, 7, 8); g.fillStyle = '#e04030'; g.fillRect(x, y - 16, 1, 4); g.fillRect(x, y - 11, 1, 1);
+      const gl = g.createRadialGradient(x, y - 2, 1, x, y - 2, 18); gl.addColorStop(0, 'rgba(255,230,150,0.3)'); gl.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = gl; g.fillRect(x - 18, y - 20, 36, 36);
+    }
+  }
   function drawMole(s, p, ox, oy) {
     const x = Math.round(p.x - ox), y = Math.round(p.y - oy), f = s.f;
     const face = p.face;

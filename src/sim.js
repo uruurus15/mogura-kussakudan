@@ -55,6 +55,14 @@ function genWorld(s) {
     caves.push({ c0, r0, w, h, found: false });
   }
   s.caves = caves;
+  // 迷子の仲間: 3つの深さの小部屋（横3・縦2）。床は岩
+  const NAMES = ['ポチ', 'モグ吉', 'ツチ子'];
+  s.lost = [0.2, 0.45, 0.72].map((k, i) => {
+    const r = SURF + Math.floor((H - SURF - 12) * k) + Math.floor(rnd(s) * 6), c = 4 + Math.floor(rnd(s) * (W - 10));
+    for (let rr = r - 1; rr <= r; rr++) for (let cc = c - 1; cc <= c + 1; cc++) set(cc, rr, AIR);
+    for (let cc = c - 1; cc <= c + 1; cc++) set(cc, r + 1, ROCK);
+    return { c, r, name: NAMES[i], state: 'wait' };
+  });
   // 底: 眠り鐘のまわり
   const cr = H - 5, cc = Math.floor(W / 2);
   // 眠り鐘の間: 岩の床の上の小部屋
@@ -79,7 +87,8 @@ export const BOOK_SIZE = ORES.length + TREASURES.length, BOOK_BONUS = 3000;
 export const maxHull = s => UPS.hull.val[s.lv.hull];
 export const maxFuel = s => UPS.tank.val[s.lv.tank];
 export const maxCargo = s => UPS.cargo.val[s.lv.cargo];
-export const cargoValue = s => s.p.cargo.reduce((a, o) => a + o.value, 0);
+export const crewMul = s => 1 + 0.05 * (s.crewHome || 0);
+export const cargoValue = s => Math.round(s.p.cargo.reduce((a, o) => a + o.value, 0) * crewMul(s));
 export function playerRow(s) { return Math.floor(s.p.y / T); }
 export function hardness(row) { const d = Math.max(0, row - SURF); return 16 + d * 0.22; }
 
@@ -88,6 +97,16 @@ export function step(s, inp) {
   s.fx = [];
   const P = inp & ~s.prevIn; s.prevIn = inp;
   if (s.over) return;
+  // 迷子の仲間: 近づくと乗せる、地上に出ると家へ
+  if (s.lost && s.f % 6 === 0) {
+    for (const m of s.lost) {
+      if (m.state === 'wait' && Math.abs(s.p.x - (m.c * T + 8)) < 22 && Math.abs(s.p.y - (m.r * T + 8)) < 22) { m.state = 'ride'; fx(s, 'crewFound', { name: m.name, x: m.c * T + 8, y: m.r * T }); snd(s, 'rare'); }
+    }
+    if (Math.floor(s.p.y / T) < SURF) for (const m of s.lost) if (m.state === 'ride') {
+      m.state = 'home'; s.crewHome = (s.crewHome || 0) + 1; const pay = 300 + depthM(m.r) * 3; s.money += pay; s.earned += pay;
+      fx(s, 'crewHome', { name: m.name, pay, n: s.crewHome }); snd(s, 'mile');
+    }
+  }
   // 洞窟を見つけた
   if (s.caves && s.f % 10 === 0) { const pc = Math.floor(s.p.x / T), pr = Math.floor(s.p.y / T); for (const cv of s.caves) if (!cv.found && pc >= cv.c0 - 1 && pc <= cv.c0 + cv.w && pr >= cv.r0 - 1 && pr <= cv.r0 + cv.h) { cv.found = true; s.money += 50 + (cv.r0 - SURF) * 2; s.earned += 50 + (cv.r0 - SURF) * 2; fx(s, 'cave', { x: (cv.c0 + cv.w / 2) * T, y: (cv.r0 + 1) * T, bonus: 50 + (cv.r0 - SURF) * 2 }); snd(s, 'rare'); } }
   s.f++;

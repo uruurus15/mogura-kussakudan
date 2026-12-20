@@ -28,14 +28,14 @@ function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (le
 function writeSave() {
   if (!s || s.over) return;
   try {
-    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, mark: s.mark || null, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
+    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, mark: s.mark || null, lost: s.lost, crewHome: s.crewHome || 0, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
     localStorage.setItem(SAVE_KEY, JSON.stringify(o));
   } catch (e) { /* 無視 */ }
 }
 function readSave() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return o && o.v === 1 ? o : null; } catch (e) { return null; } }
 function loadGame(o) {
   const g = newGame(1);
-  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0, mark: o.mark || null });
+  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0, mark: o.mark || null, lost: o.lost || [], crewHome: o.crewHome || 0 });
   g.items = Object.assign({ repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0 }, g.items);
   g.g = unb64(o.g); g.sub = unb64(o.sub);
   Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0 });
@@ -210,6 +210,8 @@ function handleFx() {
     else if (e.t === 'msg') toast(e.text);
     else if (e.t === 'rescue') toast(`${e.why}… 村の人に引き上げてもらった（運び賃 $${e.fee}${e.lost ? `・積み荷 ${e.lost} 個をなくした` : ''}）`, 5000);
     else if (e.t === 'tele') toast('帰り札で地上へもどった', 2000);
+    else if (e.t === 'crewFound') toast(`迷子の仲間「${e.name}」を見つけた！ 地上まで連れて帰ろう`, 2600);
+    else if (e.t === 'crewHome') toast(`${e.name}が村に帰った！ お礼 $${e.pay}。仲間 ${e.n}匹で売り値 +${e.n * 5}%`, 3000);
     else if (e.t === 'quest') toast(`頼みごとをはたした！ ${e.who}からお礼 $${e.reward}`, 2400);
     else if (e.t === 'cave') toast(`地下の洞窟を見つけた！ 探検のごほうび $${e.bonus}。壁の鉱石と床の宝をいただこう`, 3000);
     else if (e.t === 'vein') toast(`${e.name}の鉱脈を掘り当てた！ まわりが${e.name}だらけ`, 2200);
@@ -230,6 +232,7 @@ function finish() {
   $('res-body').innerHTML = `<h2>眠り鐘を掘り当てた！</h2><p class="lead">地の底で鳴った鐘の音が、村まで届いた。</p>
     <table class="keys"><tr><th>かかった時間</th><td>${min}分${String(sec).padStart(2, '0')}秒</td></tr>
     <tr><th>売り上げ</th><td>$${sm.earned}</td></tr><tr><th>引き上げてもらった回数</th><td>${sm.rescues}</td></tr>
+    <tr><th>連れ帰った仲間</th><td>${s.crewHome || 0} / 3</td></tr>
     <tr><th>はたした頼みごと</th><td>${s.quests || 0}</td></tr>
     <tr><th>図鑑</th><td>${Object.keys(s.book).length} / ${BOOK_SIZE}</td></tr>
     <tr><th>強化</th><td>${UP_KEYS.map(k => `${UPS[k].name} Lv${s.lv[k] + 1}`).join('・')}</td></tr></table>`;
