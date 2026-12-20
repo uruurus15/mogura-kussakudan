@@ -1,4 +1,5 @@
 // render.js — 地層・もぐら号・光・粒の描画（480×270 の内部解像度）
+import { maxFuel, maxHull, playerRow } from './sim.js';
 import { villageLv, T, W, H, SURF, VW, VH, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, BUILD, depthM } from './data.js';
 
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -219,6 +220,12 @@ export function createRenderer(canvas) {
       g.fillStyle = angry ? '#ff5040' : '#ffd070'; g.fillRect(x - 1, y - 1, 1, 1); g.fillRect(x + 1, y - 1, 1, 1);
     }
     if (!opts.noMole) drawMole(s, p, ox, oy);
+    // 弱ったもぐら号: 燃料が少ないと黒いけむりをぽすぽす、装甲が少ないと火花
+    if (!opts.noMole && !s.over && playerRow(s) >= SURF) {
+      const fr = p.fuel / maxFuel(s), hr = p.hull / maxHull(s);
+      if (fr < 0.2 && s.f % (fr < 0.1 ? 7 : 13) === 0) parts.push({ x: p.x - p.face * 6, y: p.y - 6, vx: -p.face * 0.3 + (Math.random() - 0.5) * 0.2, vy: -0.5 - Math.random() * 0.3, life: 40, max: 40, col: 'rgba(40,36,36,0.8)', grav: -0.004 });
+      if (hr < 0.25 && s.f % 9 === 0) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28; parts.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y - 2, vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2 - 0.6, life: 14, max: 14, col: i ? '#ffd040' : '#ffffff', grav: 0.12 }); }
+    }
     if (s.lost) { let k = 0; for (const m of s.lost) if (m.state === 'ride') { drawBuddy(Math.round(p.x - ox) - 4 + k * 6, Math.round(p.y - oy) - 12, s.f, false); k++; } }
     // 粒
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -269,6 +276,15 @@ export function createRenderer(canvas) {
       g.fillStyle = t.col; g.fillText(t.text, Math.round(t.x - ox), Math.round(t.y - oy));
     }
     g.globalAlpha = 1;
+    // 燃料が少ないときは、もぐら号の上に「地上まで ○m」と上向きの矢印
+    if (!opts.noMole && !s.over && playerRow(s) > SURF + 1 && p.fuel / maxFuel(s) < 0.25) {
+      const x = Math.round(p.x - ox), y = Math.round(p.y - oy) - 22 + Math.sin(s.f * 0.15) * 1.5, m = depthM(playerRow(s));
+      const blink = p.fuel / maxFuel(s) < 0.1 && (s.f >> 4) % 2;
+      g.font = 'bold 8px "BIZ UDPGothic", "Meiryo", sans-serif'; g.textAlign = 'center';
+      const txt = `↑ 地上まで ${m}m`, w = g.measureText(txt).width + 8;
+      g.fillStyle = 'rgba(20,10,8,0.7)'; g.fillRect(x - w / 2, y - 8, w, 11);
+      g.fillStyle = blink ? '#ffffff' : '#ff8060'; g.fillText(txt, x, y);
+    }
     // 宝の地図の印
     if (s.mark) {
       const mx = s.mark.c * T + 8 - ox, my = s.mark.r * T + 8 - oy, pul = 0.6 + 0.4 * Math.sin(s.f * 0.15);
