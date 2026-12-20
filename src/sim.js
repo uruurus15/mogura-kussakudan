@@ -65,6 +65,7 @@ function genWorld(s) {
     return { c, r, name: NAMES[i], state: 'wait' };
   });
   s.depot = depotAt(s.seed); carveDepot(s.depot, set);
+  s.spring = springAt(s.seed); carveSpring(s.spring, set);
   // 底: 眠り鐘のまわり
   const cr = H - 5, cc = Math.floor(W / 2);
   // 眠り鐘の間: 岩の床の上の小部屋
@@ -81,6 +82,14 @@ export function carveDepot(d, set) {
   for (let r = d.r - 2; r <= d.r; r++) for (let c = d.c0; c <= d.c0 + 6; c++) set(c, r, AIR);
   for (let c = d.c0 - 1; c <= d.c0 + 7; c++) set(c, d.r + 1, ROCK);
 }
+// 地下の温泉: 深さの32%あたりの横5・縦3の小部屋。下の段にお湯がたまっていて、つかると装甲が直る
+export function springAt(seed) { const h = Math.imul((seed >>> 0) ^ 0x5bd1e995, 2246822519) >>> 0; return { c0: 3 + h % (W - 11), r: SURF + Math.floor((H - SURF - 12) * 0.32) + (h >>> 9) % 4 }; }
+export function carveSpring(d, set) {
+  for (let r = d.r - 2; r <= d.r; r++) for (let c = d.c0; c <= d.c0 + 4; c++) set(c, r, AIR);
+  for (let c = d.c0 - 1; c <= d.c0 + 5; c++) set(c, d.r + 1, ROCK);
+  for (let r = d.r - 1; r <= d.r; r++) { set(d.c0 - 1, r, ROCK); set(d.c0 + 5, r, ROCK); }
+}
+export const SPRING_HEAL = 0.045;
 export const tileAt = (s, c, r) => (c < 0 || c >= W || r >= H) ? WALL : r < 0 ? AIR : s.g[r * W + c];
 const solid = v => v !== AIR;
 const drillable = v => v === DIRT || v === ORE || v === GAS || v === LAVA || v === TREASURE || v === CORE;
@@ -106,6 +115,15 @@ export function step(s, inp) {
   s.fx = [];
   const P = inp & ~s.prevIn; s.prevIn = inp;
   if (s.over) return;
+  // 温泉: お湯の段（いちばん下の行）にいると装甲が少しずつ直る
+  if (s.spring) {
+    const d = s.spring, pc = Math.floor(s.p.x / T), pr = Math.floor((s.p.y + 4) / T);
+    s.p.soak = pc >= d.c0 && pc <= d.c0 + 4 && pr === d.r;
+    if (s.p.soak) {
+      if (!s.springSeen) { s.springSeen = true; msg(s, '温泉だ！ つかっていると装甲が少しずつ直る'); snd(s, 'rare'); }
+      if (s.p.hull < maxHull(s)) { s.p.hull = Math.min(maxHull(s), s.p.hull + SPRING_HEAL); if (s.f % 40 === 0) fx(s, 'soak', { x: s.p.x, y: s.p.y }); }
+    }
+  }
   // 迷子の仲間: 近づくと乗せる、地上に出ると家へ
   if (s.lost && s.f % 6 === 0) {
     for (const m of s.lost) {

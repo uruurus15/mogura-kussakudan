@@ -100,6 +100,7 @@ export function createRenderer(canvas) {
       else if (e.t === 'batDie') { rings.push({ x: e.x, y: e.y, r: 3, life: 20, col: '#ffd070' }); floats.push({ x: e.x, y: e.y - 6, text: '+$' + e.pay, life: 50, col: '#ffe080' }); }
       else if (e.t === 'lamp') rings.push({ x: e.x, y: e.y, r: 6, life: 50, col: '#ffe080' });
       else if (e.t === 'meteor') meteorAnim = { t: 0, tx: e.c * T + 8, ty: e.r * T + 8, x0: (e.c < W / 2 ? 1 : -1) };
+      else if (e.t === 'soak') { for (let i = 0; i < 4; i++) parts.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y - 2, vx: 0, vy: -0.5, life: 30, max: 30, col: i % 2 ? '#a8ffb8' : '#ffffff', grav: 0 }); }
       else if (e.t === 'mark') rings.push({ x: e.x, y: e.y, r: 4, life: 40, col: '#ff6040' });
       else if (e.t === 'cave') { flash = 8; floats.push({ x: e.x, y: e.y - 10, text: `洞窟発見！ +$${e.bonus}`, life: 110, col: '#a0e8ff', big: true }); rings.push({ x: e.x, y: e.y, r: 6, life: 30, col: '#a0e8ff' }); }
       else if (e.t === 'vein') { cam.shake = Math.max(cam.shake, 4); flash = 6; for (const [vc, vr] of e.tiles) { rings.push({ x: vc * T + 8, y: vr * T + 8, r: 2, life: 22, col: e.col }); addPart(vc * T + 8, vr * T + 8, 6, e.col, 2, 30, 0.03); } floats.push({ x: e.x, y: e.y - 28, text: `${e.name}の鉱脈！ ×${e.n}`, life: 100, col: e.col, big: true }); }
@@ -155,6 +156,20 @@ export function createRenderer(canvas) {
     }
     drawCore(s, ox, oy);
     // もぐら号
+    // 地下の温泉（岩風呂、お湯、湯気）
+    if (s.spring) {
+      const d = s.spring, x0 = d.c0 * T - ox, yb = (d.r + 1) * T - oy;
+      if (x0 > -100 && x0 < VW + 20 && yb > -20 && yb < VH + 60) {
+        const wy = yb - 11 + Math.sin(s.f * 0.05) * 0.8;
+        const gr = g.createLinearGradient(0, wy, 0, yb); gr.addColorStop(0, 'rgba(120,200,220,0.75)'); gr.addColorStop(1, 'rgba(60,130,170,0.85)');
+        g.fillStyle = gr; g.fillRect(x0, wy, 80, yb - wy);
+        g.fillStyle = 'rgba(230,250,255,0.6)'; for (let i = 0; i < 5; i++) { const xx = x0 + 6 + ((i * 17 + s.f * 0.3) % 70); g.fillRect(Math.round(xx), Math.round(wy), 6, 1); }
+        g.fillStyle = '#6a6a72'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x0 - 2 + i * 16.8, yb + 1, 6, 3.5, 0, 0, 7); g.fill(); }
+        g.fillStyle = '#84848c'; for (let i = 0; i < 6; i++) g.fillRect(x0 - 5 + i * 16.8, yb - 1, 5, 1);
+        if (s.f % 6 === 0) parts.push({ x: d.c0 * T + 6 + Math.random() * 68, y: (d.r + 1) * T - 11, vx: (Math.random() - 0.5) * 0.2, vy: -0.35 - Math.random() * 0.25, life: 70, max: 70, col: 'rgba(240,250,255,0.35)', grav: -0.002 });
+        g.fillStyle = '#e8dcc0'; g.fillRect(x0 + 62, yb - 44, 14, 16); g.fillStyle = '#c83a2a'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText('♨', x0 + 69, yb - 32); g.textAlign = 'left';
+      }
+    }
     // 地下の休み処
     if (s.depot) {
       const d = s.depot, x0 = d.c0 * T - ox, yb = (d.r + 1) * T - oy;
@@ -228,6 +243,7 @@ export function createRenderer(canvas) {
       const gr = dg.createRadialGradient(lx, ly, 10, lx, ly, rad);
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       dg.fillStyle = gr; dg.fillRect(0, 0, VW, VH);
+      if (s.spring) { const d = s.spring, x = d.c0 * T + 40 - ox, y = d.r * T - oy; if (x > -100 && x < VW + 100 && y > -100 && y < VH + 100) { const g3 = dg.createRadialGradient(x, y, 6, x, y, 60); g3.addColorStop(0, 'rgba(0,0,0,0.8)'); g3.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = g3; dg.fillRect(x - 60, y - 60, 120, 120); } }
       if (s.depot) { const d = s.depot, x = d.c0 * T + 56 - ox, y = d.r * T - 6 - oy; if (x > -100 && x < VW + 100 && y > -100 && y < VH + 100) { const g3 = dg.createRadialGradient(x, y, 6, x, y, 78); g3.addColorStop(0, 'rgba(0,0,0,0.95)'); g3.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = g3; dg.fillRect(x - 78, y - 78, 156, 156); } }
       // マグマは自分で光る（光るきのこ・水晶も）
       for (let r = Math.max(r0, SURF); r <= r1; r++) for (let c = c0; c <= c1; c++) {

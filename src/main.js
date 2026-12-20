@@ -1,7 +1,7 @@
 // main.js — 画面・操作・ループ・店・保存
 import { villageLv, VILLAGE_MSG, TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { ACH, loadAch, saveAch, checkAch } from './ach.js';
-import { spawnMobs, newQuest, questHave, deliverQuest, depotSell, depotAt, carveDepot, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { spawnMobs, newQuest, questHave, deliverQuest, depotSell, depotAt, carveDepot, springAt, carveSpring, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
 import * as audio from './audio.js';
@@ -29,7 +29,7 @@ function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (le
 function writeSave() {
   if (!s || s.over) return;
   try {
-    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, depot: s.depot, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, mark: s.mark || null, lost: s.lost, crewHome: s.crewHome || 0, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
+    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, depot: s.depot, spring: s.spring, springSeen: !!s.springSeen, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, mark: s.mark || null, lost: s.lost, crewHome: s.crewHome || 0, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
     localStorage.setItem(SAVE_KEY, JSON.stringify(o));
   } catch (e) { /* 無視 */ }
 }
@@ -51,6 +51,11 @@ function loadGame(o) {
   else { // 休み処より前のセーブ: そのセーブの種から場所を決めて掘っておく
     g.depot = depotAt(o.seed);
     carveDepot(g.depot, (c, r, v) => { if (c >= 0 && c < W && r >= 0 && r < H) { g.g[r * W + c] = v; g.sub[r * W + c] = 0; } });
+  }
+  if (o.spring) { g.spring = o.spring; g.springSeen = !!o.springSeen; }
+  else { // 温泉より前のセーブ: そのセーブの種から場所を決めて掘っておく
+    g.spring = springAt(o.seed);
+    carveSpring(g.spring, (c, r, v) => { if (c >= 0 && c < W && r >= 0 && r < H) { g.g[r * W + c] = v; g.sub[r * W + c] = 0; } });
   }
   Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0 });
   g.mile = Math.floor((o.maxDepth || 0) / 50);
