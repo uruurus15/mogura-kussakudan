@@ -1,6 +1,6 @@
 // main.js — 画面・操作・ループ・店・保存
 import { TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM } from './data.js';
-import { BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { newQuest, questHave, deliverQuest, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
 import * as audio from './audio.js';
@@ -28,14 +28,14 @@ function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (le
 function writeSave() {
   if (!s || s.over) return;
   try {
-    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, book: s.book, caves: s.caves, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
+    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, book: s.book, caves: s.caves, quest: s.quest, quests: s.quests || 0, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
     localStorage.setItem(SAVE_KEY, JSON.stringify(o));
   } catch (e) { /* 無視 */ }
 }
 function readSave() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return o && o.v === 1 ? o : null; } catch (e) { return null; } }
 function loadGame(o) {
   const g = newGame(1);
-  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [] });
+  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0 });
   g.g = unb64(o.g); g.sub = unb64(o.sub);
   Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0 });
   g.mile = Math.floor((o.maxDepth || 0) / 50);
@@ -115,6 +115,10 @@ function renderShop() {
     box.appendChild(row('満タンにする', btn(need < 0.05 ? '満タンです' : `$${full}`, () => refuel(s), need < 0.05 || (s.money < 1 && p.fuel >= maxFuel(s) * 0.5))));
     if (s.money < full && need >= 0.05) box.appendChild(row('<span class="dim">お金が足りない分は入れられるだけ入れます。すっからかんのときは、村の人が半分まで分けてくれます</span>', null));
   } else if (shopOpen === 'sell') {
+    if (!s.quest) newQuest(s);
+    { const q = s.quest, have = questHave(s), o = ORES[q.i];
+      box.appendChild(row(`<b>村の頼みごと</b>　<span class="dim">${q.who}より</span><br><span style="color:${o.color}">${o.name}</span> を ${q.n}個ほしい（荷台に ${have}個）<br><span class="dim">ふつうに売ると $${o.value * q.n}</span>`,
+        btn(have >= q.n ? `わたす $${q.reward}` : `$${q.reward}`, () => { const v = deliverQuest(s); if (v) toast(`${q.who}に${o.name}をわたした。お礼 $${v}`, 2200); }, have < q.n, 'go'))); }
     const groups = {};
     for (const o of p.cargo) { groups[o.name] = groups[o.name] || { n: 0, v: 0 }; groups[o.name].n++; groups[o.name].v += o.value; }
     const names = Object.keys(groups);
@@ -205,6 +209,7 @@ function handleFx() {
     else if (e.t === 'msg') toast(e.text);
     else if (e.t === 'rescue') toast(`${e.why}… 村の人に引き上げてもらった（運び賃 $${e.fee}${e.lost ? `・積み荷 ${e.lost} 個をなくした` : ''}）`, 5000);
     else if (e.t === 'tele') toast('帰り札で地上へもどった', 2000);
+    else if (e.t === 'quest') toast(`頼みごとをはたした！ ${e.who}からお礼 $${e.reward}`, 2400);
     else if (e.t === 'cave') toast(`地下の洞窟を見つけた！ 探検のごほうび $${e.bonus}。壁の鉱石と床の宝をいただこう`, 3000);
     else if (e.t === 'vein') toast(`${e.name}の鉱脈を掘り当てた！ まわりが${e.name}だらけ`, 2200);
     else if (e.t === 'first') toast(`図鑑に新しく「${e.name}」（${e.n}/${e.all}）　はじめての1つは売値2倍`, 2600);
@@ -224,6 +229,7 @@ function finish() {
   $('res-body').innerHTML = `<h2>眠り鐘を掘り当てた！</h2><p class="lead">地の底で鳴った鐘の音が、村まで届いた。</p>
     <table class="keys"><tr><th>かかった時間</th><td>${min}分${String(sec).padStart(2, '0')}秒</td></tr>
     <tr><th>売り上げ</th><td>$${sm.earned}</td></tr><tr><th>引き上げてもらった回数</th><td>${sm.rescues}</td></tr>
+    <tr><th>はたした頼みごと</th><td>${s.quests || 0}</td></tr>
     <tr><th>図鑑</th><td>${Object.keys(s.book).length} / ${BOOK_SIZE}</td></tr>
     <tr><th>強化</th><td>${UP_KEYS.map(k => `${UPS[k].name} Lv${s.lv[k] + 1}`).join('・')}</td></tr></table>`;
   setTimeout(() => show('result'), 2200);

@@ -303,6 +303,25 @@ export function refuel(s) {
   s.money -= cost; s.p.fuel += can; snd(s, 'fuelup');
   return cost;
 }
+// 頼みごと: いちばん深く行った深さで手に入る鉱石から
+const ASKERS = ['鍛冶屋のおやじ', 'お寺の和尚', '細工師のおばあ', '村長', '旅の商人', '神社の巫女'];
+export function newQuest(s) {
+  const d = Math.max(0, s.maxDepth) + 10;
+  const avail = ORES.map((o, i) => i).filter(i => ORES[i].depth <= d);
+  const i = avail[Math.max(0, avail.length - 1 - Math.floor(rnd(s) * Math.min(2, avail.length)))];
+  const n = 3 + Math.floor(rnd(s) * 4);
+  s.quest = { i, n, reward: Math.round(ORES[i].value * n * 1.8 + 60), who: ASKERS[Math.floor(rnd(s) * ASKERS.length)] };
+  return s.quest;
+}
+export function questHave(s) { return s.quest ? s.p.cargo.filter(o => o.kind === 'ore' && o.i === s.quest.i).length : 0; }
+export function deliverQuest(s) {
+  const q = s.quest; if (!q || questHave(s) < q.n) { snd(s, 'no'); return 0; }
+  let left = q.n; s.p.cargo = s.p.cargo.filter(o => { if (left > 0 && o.kind === 'ore' && o.i === q.i) { left--; return false; } return true; });
+  s.money += q.reward; s.earned += q.reward; s.quests = (s.quests || 0) + 1;
+  fx(s, 'quest', { reward: q.reward, who: q.who }); snd(s, 'mile');
+  newQuest(s);
+  return q.reward;
+}
 export function sellAll(s) {
   const v = cargoValue(s);
   if (!v) return 0;
