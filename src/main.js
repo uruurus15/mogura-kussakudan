@@ -1,0 +1,236 @@
+// main.js — 画面・操作・ループ・店・保存
+import { T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM } from './data.js';
+import { newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { createRenderer } from './render.js';
+import { readInput, onKey, clearInput } from './input.js';
+import * as audio from './audio.js';
+import { VERSION } from './version.js';
+
+const $ = id => document.getElementById(id);
+const wrap = $('wrap'), canvas = $('game');
+const R = createRenderer(canvas);
+const SAVE_KEY = 'mogura.save';
+
+let s = null, mode = 'title', acc = 0, lastT = 0, shownAt = 0, shopOpen = null, lowWarned = false, lastSave = 0;
+
+// ---------- 画面の大きさ ----------
+function fit() {
+  const sc = Math.min(window.innerWidth / VW, window.innerHeight / VH);
+  const k = sc >= 2 ? Math.floor(sc * 4) / 4 : sc;
+  wrap.style.width = Math.floor(VW * k) + 'px'; wrap.style.height = Math.floor(VH * k) + 'px';
+  wrap.style.setProperty('--k', k);
+}
+window.addEventListener('resize', fit); fit();
+
+// ---------- 保存 ----------
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 4096) s += String.fromCharCode.apply(null, u8.subarray(i, i + 4096)); return btoa(s); }
+function unb64(str) { const b = atob(str), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function writeSave() {
+  if (!s || s.over) return;
+  try {
+    const o = { v: 1, seed: s.seed, f: s.f, money: s.money, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, sold: s.sold, lv: s.lv, items: s.items, coreAt: s.coreAt, g: b64(s.g), sub: b64(s.sub), p: { x: s.p.x, y: s.p.y, face: s.p.face, hull: s.p.hull, fuel: s.p.fuel, cargo: s.p.cargo } };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(o));
+  } catch (e) { /* 無視 */ }
+}
+function readSave() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return o && o.v === 1 ? o : null; } catch (e) { return null; } }
+function loadGame(o) {
+  const g = newGame(1);
+  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt });
+  g.g = unb64(o.g); g.sub = unb64(o.sub);
+  Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0 });
+  return g;
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ } }
+
+// ---------- 画面の切り替え ----------
+const screens = ['title', 'howto', 'pause', 'result', 'shop'];
+function show(name) {
+  if (name !== mode) shownAt = performance.now();
+  mode = name;
+  for (const n of screens) $('scr-' + n).classList.toggle('on', n === name);
+  $('ui').classList.toggle('on', name === 'play' || name === 'pause' || name === 'shop');
+  const first = document.querySelector('#scr-' + name + ' button:not([disabled])');
+  if (first) first.focus({ preventScroll: true });
+  clearInput();
+}
+function guard() { return performance.now() - shownAt < 420; }
+function click(id, fn) { $(id).addEventListener('click', () => { if (guard()) return; audio.unlock(); audio.play('click'); fn(); }); }
+
+click('b-new', () => { if (readSave() && !confirm('いまの記録を消して、はじめから掘りますか？')) return; startNew(); });
+click('b-cont', () => { const o = readSave(); if (o) { s = loadGame(o); R.clear(); show('play'); R.draw(s, { snap: true }); } });
+click('b-howto', () => show('howto'));
+click('b-how-back', () => show('title'));
+click('b-resume', () => show('play'));
+click('b-quit', () => { writeSave(); titleScreen(); });
+click('b-pause', () => { if (mode === 'play') show('pause'); });
+click('b-res-title', () => titleScreen());
+click('b-shop-close', () => closeShop());
+for (const id of ['b-sound', 'b-sound2']) click(id, () => { audio.setOn(!audio.isOn()); soundLabel(); });
+function soundLabel() { for (const id of ['b-sound', 'b-sound2']) $(id).textContent = '音：' + (audio.isOn() ? 'あり' : 'なし'); }
+soundLabel();
+$('ver').textContent = 'v' + VERSION;
+
+function titleScreen() {
+  const o = readSave();
+  $('b-cont').disabled = !o;
+  $('title-info').textContent = o ? `つづき: 所持金 $${o.money}・いちばん深く ${o.maxDepth}m` : '';
+  show('title');
+}
+function startNew() {
+  clearSave();
+  s = newGame((Date.now() & 0xffffff) | 1);
+  R.clear(); show('play'); R.draw(s, { snap: true });
+  toast('ドリルで地面を掘って鉱石を集めよう。売ったお金でもぐら号を強くしよう', 5000);
+}
+
+// ---------- 店 ----------
+function openShop(b) {
+  shopOpen = b.id;
+  $('shop-title').textContent = b.name;
+  renderShop();
+  show('shop');
+  audio.play('click');
+}
+function closeShop() { shopOpen = null; writeSave(); show('play'); }
+function btn(label, fn, disabled = false, cls = '') {
+  const e = document.createElement('button'); e.innerHTML = label; e.disabled = disabled; if (cls) e.className = cls;
+  e.addEventListener('click', () => { if (guard()) return; audio.unlock(); fn(); flushSounds(); renderShop(); });
+  return e;
+}
+function row(html, button) { const d = document.createElement('div'); d.className = 'srow'; const t = document.createElement('div'); t.className = 'stx'; t.innerHTML = html; d.appendChild(t); if (button) d.appendChild(button); return d; }
+function renderShop() {
+  const box = $('shop-body'); box.innerHTML = '';
+  const focusIdx = [...document.querySelectorAll('#shop-body button')].indexOf(document.activeElement);
+  const p = s.p;
+  if (shopOpen === 'fuel') {
+    const need = maxFuel(s) - p.fuel, full = Math.ceil(need * FUEL_PRICE);
+    box.appendChild(row(`燃料 <b>${p.fuel.toFixed(1)}</b> / ${maxFuel(s)}L　<span class="dim">1L $${FUEL_PRICE}</span>`, null));
+    box.appendChild(row('満タンにする', btn(need < 0.05 ? '満タンです' : `$${full}`, () => refuel(s), need < 0.05 || (s.money < 1 && p.fuel >= maxFuel(s) * 0.5))));
+    if (s.money < full && need >= 0.05) box.appendChild(row('<span class="dim">お金が足りない分は入れられるだけ入れます。すっからかんのときは、村の人が半分まで分けてくれます</span>', null));
+  } else if (shopOpen === 'sell') {
+    const groups = {};
+    for (const o of p.cargo) { groups[o.name] = groups[o.name] || { n: 0, v: 0 }; groups[o.name].n++; groups[o.name].v += o.value; }
+    const names = Object.keys(groups);
+    if (!names.length) box.appendChild(row('<span class="dim">荷台は空っぽです。地面を掘って鉱石を集めてこよう</span>', null));
+    for (const n of names) box.appendChild(row(`${n} ×${groups[n].n}`, Object.assign(document.createElement('span'), { className: 'price', textContent: `$${groups[n].v}` })));
+    if (names.length) box.appendChild(row(`合計`, btn(`全部売る $${cargoValue(s)}`, () => { const v = sellAll(s); toast(`$${v} で売れた`, 1800); }, false, 'go')));
+    box.appendChild(row(`<span class="dim">鉱石の買い取り値: ${ORES.map(o => `${o.name} $${o.value}`).join('・')}</span>`, null));
+  } else if (shopOpen === 'shop') {
+    const need = maxHull(s) - p.hull;
+    box.appendChild(row(`装甲 <b>${Math.round(p.hull)}</b> / ${maxHull(s)}　<span class="dim">修理 1あたり $${REPAIR_PRICE}</span>`, btn(need <= 0 ? '修理いらず' : `修理 $${need * REPAIR_PRICE}`, () => repair(s), need <= 0)));
+    for (const id of UP_KEYS) {
+      const u = UPS[id], lv = s.lv[id], next = u.costs[lv + 1];
+      const now = u.unit(u.val[lv]), nx = next !== undefined ? u.unit(u.val[lv + 1]) : '';
+      const pips = '<span class="pip on">■</span>'.repeat(lv + 1) + '<span class="pip">■</span>'.repeat(5 - lv);
+      const extra = id === 'drill' && lv < CORE_DRILL ? `<br><span class="dim">Lv${CORE_DRILL + 1} で、底の眠り鐘を掘れる</span>` : '';
+      box.appendChild(row(`<b>${u.name}</b> ${pips}<br><span class="dim">${u.desc}: ${now}${nx ? ' → ' + nx : '（最大）'}</span>${extra}`,
+        btn(next === undefined ? '最大' : `$${next}`, () => { if (buyUp(s, id)) toast(`${u.name}を強くした`, 1500); }, next === undefined || s.money < next, 'up')));
+    }
+  } else if (shopOpen === 'items') {
+    ITEM_KEYS.forEach((id, i) => {
+      const it = ITEMS[id];
+      box.appendChild(row(`<b>${it.name}</b>　<span class="dim">持っている ${s.items[id]}・キー ${i + 1}</span><br><span class="dim">${it.desc}</span>`, btn(`$${it.price}`, () => buyItem(s, id), s.money < it.price)));
+    });
+  }
+  $('shop-money').textContent = `所持金 $${s.money}`;
+  hud();
+  const bs = document.querySelectorAll('#shop-body button:not([disabled]), #b-shop-close');
+  if (bs.length) (bs[Math.max(0, Math.min(bs.length - 1, focusIdx))] || bs[0]).focus({ preventScroll: true });
+}
+function flushSounds() { for (const e of s.fx) if (e.t === 'snd') audio.play(e.n); s.fx = []; }
+
+// ---------- キー ----------
+onKey(code => {
+  audio.unlock();
+  if (mode === 'play') {
+    if (code === 'Escape' || code === 'KeyP') show('pause');
+    else if (code === 'KeyE' || code === 'Enter') { const b = buildingHere(s); if (b) openShop(b); }
+  } else if (mode === 'pause') { if (code === 'Escape' || code === 'KeyP') show('play'); }
+  else if (mode === 'shop') {
+    if (code === 'Escape' || code === 'KeyE') closeShop();
+    else if (code === 'ArrowDown' || code === 'ArrowUp' || code === 'KeyS' || code === 'KeyW') {
+      const bs = [...document.querySelectorAll('#scr-shop button:not([disabled])')];
+      const i = bs.indexOf(document.activeElement), d = (code === 'ArrowDown' || code === 'KeyS') ? 1 : -1;
+      const n = bs[(i + d + bs.length) % bs.length]; if (n) n.focus({ preventScroll: true });
+    }
+  } else if (mode === 'howto' && code === 'Escape') show('title');
+});
+
+// ---------- 表示 ----------
+let toastT = 0;
+function toast(text, ms = 2600) { const m = $('msg'); m.textContent = text; m.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => m.classList.remove('on'), ms); }
+function bar(el, v, max, warn) { el.style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; el.classList.toggle('warn', v / max < warn); }
+function hud() {
+  const p = s.p;
+  $('depth').textContent = depthM(playerRow(s)) + 'm';
+  $('money').textContent = '$' + s.money;
+  bar($('fuel-bar'), p.fuel, maxFuel(s), 0.25); $('fuel-n').textContent = p.fuel.toFixed(1);
+  bar($('hull-bar'), p.hull, maxHull(s), 0.3); $('hull-n').textContent = Math.max(0, Math.round(p.hull));
+  $('cargo').textContent = `${p.cargo.length}/${maxCargo(s)}`;
+  $('cargo').classList.toggle('full', p.cargo.length >= maxCargo(s));
+  $('items').innerHTML = ITEM_KEYS.map((id, i) => s.items[id] ? `<span title="${ITEMS[id].name}">${i + 1}:${ITEMS[id].name.slice(0, 2)}×${s.items[id]}</span>` : '').join('');
+  const b = mode === 'play' ? buildingHere(s) : null;
+  const hint = $('hint');
+  if (b) { hint.textContent = `E / Enter で「${b.name}」に入る`; hint.classList.add('on'); } else hint.classList.remove('on');
+}
+
+function handleFx() {
+  for (const e of s.fx) {
+    if (e.t === 'snd') audio.play(e.n);
+    else if (e.t === 'msg') toast(e.text);
+    else if (e.t === 'rescue') toast(`${e.why}… 村の人に引き上げてもらった（運び賃 $${e.fee}${e.lost ? `・積み荷 ${e.lost} 個をなくした` : ''}）`, 5000);
+    else if (e.t === 'tele') toast('帰り札で地上へもどった', 2000);
+  }
+  // 燃料が少ない知らせ
+  const fr = s.p.fuel / maxFuel(s);
+  if (fr < 0.2 && playerRow(s) >= SURF && !lowWarned) { lowWarned = true; audio.play('low'); toast('燃料が少ない！ そろそろ地上へ', 3000); }
+  if (fr > 0.3) lowWarned = false;
+}
+
+function finish() {
+  clearSave();
+  const sm = summary(s);
+  const min = Math.floor(sm.time / 60), sec = Math.floor(sm.time % 60);
+  $('res-body').innerHTML = `<h2>眠り鐘を掘り当てた！</h2><p class="lead">地の底で鳴った鐘の音が、村まで届いた。</p>
+    <table class="keys"><tr><th>かかった時間</th><td>${min}分${String(sec).padStart(2, '0')}秒</td></tr>
+    <tr><th>売り上げ</th><td>$${sm.earned}</td></tr><tr><th>引き上げてもらった回数</th><td>${sm.rescues}</td></tr>
+    <tr><th>強化</th><td>${UP_KEYS.map(k => `${UPS[k].name} Lv${s.lv[k] + 1}`).join('・')}</td></tr></table>`;
+  setTimeout(() => show('result'), 2200);
+}
+
+// ---------- ループ ----------
+function frame(t) {
+  const dt = Math.min(100, t - (lastT || t)); lastT = t;
+  if (mode === 'play' && s) {
+    acc += dt;
+    const inp = readInput();
+    let n = 0;
+    while (acc >= 1000 / 60 && n < 5) {
+      acc -= 1000 / 60; n++;
+      step(s, inp);
+      handleFx();
+      if (s.over) { R.draw(s); finish(); mode = 'won'; break; }
+    }
+    if (t - lastSave > 30000) { lastSave = t; writeSave(); }
+    R.draw(s);
+    hud();
+  } else if (s && (mode === 'pause' || mode === 'shop' || mode === 'won')) { acc = 0; R.draw(s); }
+  else { acc = 0; drawTitleBg(t); }
+  requestAnimationFrame(frame);
+}
+let titleS = null;
+function drawTitleBg(t) {
+  if (!titleS) { titleS = newGame(7); titleS.p.y = (SURF + 6) * T; titleS.p.x = 20 * T; }
+  titleS.f = Math.floor(t / 16);
+  R.draw(titleS, { snap: true, noMole: true });
+}
+window.addEventListener('beforeunload', () => { if (mode === 'play' || mode === 'pause' || mode === 'shop') writeSave(); });
+
+// デバッグ用（ブラウザでの確かめに使う）
+window.__mg = {
+  get s() { return s; }, set s(v) { s = v; }, step, show, openShop, closeShop, writeSave, readSave, startNew, version: VERSION,
+  ff(n, inp = 0) { for (let i = 0; i < n && !s.over; i++) { step(s, inp); handleFx(); } R.draw(s, { snap: true }); hud(); },
+};
+
+titleScreen();
+requestAnimationFrame(frame);

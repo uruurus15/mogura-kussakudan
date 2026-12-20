@@ -1,0 +1,66 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #14100c; color: #fbf3df; font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif; overflow: hidden; }
+body { display: flex; align-items: center; justify-content: center; }
+#wrap { position: relative; width: 960px; height: 540px; --k: 2; font-size: calc(var(--k) * 6px); }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+button { font: inherit; }
+
+/* ---- 遊んでいるときの表示 ---- */
+#ui { position: absolute; inset: 0; display: none; pointer-events: none; }
+#ui.on { display: block; }
+#top { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--k) * 14px); display: flex; align-items: center; gap: 1em; padding: 0 0.6em; background: rgba(24,18,12,0.82); border-bottom: 1px solid #5a4630; pointer-events: auto; font-size: 1.05em; white-space: nowrap; }
+.stat b { font-weight: normal; margin-left: 0.25em; font-variant-numeric: tabular-nums; }
+.money b { color: #ffe070; margin: 0; }
+.bar { display: inline-block; width: 4.5em; height: 0.6em; background: #3a2e22; border: 1px solid #6a5434; vertical-align: 0; margin-left: 0.3em; }
+.bar i { display: block; height: 100%; background: #f0a030; transition: width .15s; }
+.bar.hull i { background: #70b0e0; }
+.bar i.warn { background: #ff5040; animation: wn 0.8s ease-in-out infinite; }
+@keyframes wn { 50% { opacity: 0.45; } }
+#cargo.full { color: #ff9060; }
+#items { display: flex; gap: 0.6em; font-size: 0.9em; color: #d8e8c0; }
+.grow { flex: 1; }
+#top button { padding: 0.05em 0.7em; background: #4a3a22; color: #fbf3df; border: 1px solid #8a6a40; border-radius: 4px; cursor: pointer; }
+#top button:hover { background: #6a5030; border-color: #ffd080; }
+#hint { position: absolute; left: 50%; bottom: 1.2em; transform: translateX(-50%); padding: 0.3em 1em; background: rgba(0,0,0,0.6); border: 1px solid #ffd080; border-radius: 20px; opacity: 0; transition: opacity .2s; white-space: nowrap; }
+#hint.on { opacity: 1; animation: pl 1.4s ease-in-out infinite; }
+@keyframes pl { 50% { box-shadow: 0 0 8px #ffd080; } }
+#msg { position: absolute; left: 50%; top: calc(var(--k) * 20px); transform: translateX(-50%); max-width: 92%; padding: 0.35em 1em; background: rgba(0,0,0,0.7); border-radius: 14px; font-size: 1.1em; opacity: 0; transition: opacity .3s; text-align: center; }
+#msg.on { opacity: 1; }
+
+/* ---- 画面 ---- */
+.scr { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 0.7em; padding: 1.2em; text-align: center; }
+.scr.on { display: flex; }
+.scr.dim { background: rgba(14,10,6,0.8); }
+#scr-title { background: linear-gradient(180deg, rgba(14,10,6,0.1), rgba(14,10,6,0.7)); }
+.logo { font-size: 4.4em; letter-spacing: 0.16em; color: #fff3d8; text-shadow: 0 0 16px rgba(255,190,90,0.6), 0 3px 0 #6a4020; line-height: 1.1; }
+.logo small { display: block; font-size: 0.22em; letter-spacing: 0.5em; color: #ffe0a8; text-shadow: none; }
+.lead { font-size: 1.15em; line-height: 1.6; text-shadow: 0 1px 0 #000; margin: 0.2em 0 0.4em; }
+.menu { display: flex; flex-direction: column; gap: 0.45em; align-items: center; }
+.menu.row, .menu .row { flex-direction: row; display: flex; gap: 0.6em; }
+.menu button, .srow button { min-width: 9em; padding: 0.35em 1.2em; background: #4a3a22; color: #fbf3df; border: 1px solid #8a6a40; border-radius: 6px; cursor: pointer; font-size: 1.1em; }
+.menu button:hover:not([disabled]), .menu button:focus-visible, .srow button:hover:not([disabled]), .srow button:focus-visible { background: #6a5030; border-color: #ffd080; outline: none; box-shadow: 0 0 6px #ffd080; }
+.menu button[disabled], .srow button[disabled] { opacity: 0.4; cursor: default; }
+#title-info { font-size: 1em; color: #ffe0a8; min-height: 1.2em; text-shadow: 0 1px 0 #000; }
+#ver { position: absolute; right: 0.6em; bottom: 0.4em; font-size: 0.8em; opacity: 0.5; }
+h2 { margin: 0 0 0.2em; font-weight: normal; font-size: 2em; color: #ffe9b0; letter-spacing: 0.1em; }
+.keys { border-collapse: collapse; font-size: 1.05em; }
+.keys th { text-align: right; padding: 0.15em 0.8em; color: #ffe0a0; font-weight: normal; white-space: nowrap; }
+.keys td { text-align: left; padding: 0.15em 0.8em; }
+.tips { max-width: 46em; line-height: 1.6; font-size: 1em; text-align: left; margin: 0.4em 0; }
+
+/* ---- 店 ---- */
+.shop { width: 74%; max-height: 92%; display: flex; flex-direction: column; gap: 0.5em; background: rgba(40,30,20,0.96); border: 1px solid #8a6a40; border-radius: 10px; padding: 0.8em 1.1em; }
+.shop-head { display: flex; align-items: baseline; justify-content: space-between; }
+.shop-head h2 { font-size: 1.6em; }
+#shop-money { color: #ffe070; font-size: 1.3em; }
+#shop-body { display: flex; flex-direction: column; gap: 0.3em; overflow-y: auto; }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; padding: 0.25em 0.4em; border-bottom: 1px solid rgba(138,106,64,0.35); text-align: left; }
+.stx { line-height: 1.4; }
+.stx b { font-weight: normal; color: #ffe9b0; }
+.dim { opacity: 0.72; font-size: 0.92em; }
+.pip { color: #4a3a22; font-size: 0.75em; } .pip.on { color: #ffc040; }
+.price { color: #ffe070; }
+.srow button { min-width: 7.5em; font-size: 1em; padding: 0.25em 0.8em; }
+.srow button.up { background: #3e5a2a; }
+.srow button.go { background: #5a6a20; }
+#res-body .keys { margin: 0.4em auto; }

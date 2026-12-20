@@ -1,0 +1,268 @@
+// render.js — 地層・もぐら号・光・粒の描画（480×270 の内部解像度）
+import { T, W, H, SURF, VW, VH, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, BUILD, depthM } from './data.js';
+
+const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+// 深さで変わる土の色
+const BANDS = [
+  [0, [138, 96, 58]], [30, [124, 80, 52]], [60, [112, 70, 58]], [95, [96, 62, 70]], [130, [80, 56, 78]], [165, [64, 46, 70]], [200, [50, 38, 56]],
+];
+function dirtRGB(row) {
+  const d = row - SURF;
+  for (let i = 0; i < BANDS.length - 1; i++) {
+    const [d0, c0] = BANDS[i], [d1, c1] = BANDS[i + 1];
+    if (d <= d1) { const k = Math.max(0, (d - d0) / (d1 - d0)); return c0.map((v, j) => Math.round(v + (c1[j] - v) * k)); }
+  }
+  return BANDS[BANDS.length - 1][1];
+}
+const rgb = (a, m = 1, add = 0) => `rgb(${Math.min(255, Math.max(0, a[0] * m + add)) | 0},${Math.min(255, Math.max(0, a[1] * m + add)) | 0},${Math.min(255, Math.max(0, a[2] * m + add)) | 0})`;
+
+export function createRenderer(canvas) {
+  const g = canvas.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const cam = { x: 0, y: 0, shake: 0 };
+  const parts = [], floats = [];
+  // 光の穴（暗さのマスク）
+  const dark = document.createElement('canvas'); dark.width = VW; dark.height = VH;
+  const dg = dark.getContext('2d');
+  // マスの絵をあらかじめ作っておく（深さ帯 × 種類 × 揺らぎ）
+  const tileCache = new Map();
+  function tileImg(v, row, k, var4) {
+    const band = Math.floor((row - SURF) / 6);
+    const key = v + ':' + band + ':' + k + ':' + var4;
+    let im = tileCache.get(key);
+    if (im) return im;
+    im = document.createElement('canvas'); im.width = T; im.height = T;
+    const c = im.getContext('2d');
+    const base = dirtRGB(band * 6 + SURF + 3);
+    const rnd = (i) => hash(var4 * 31 + i, band * 7 + v * 13 + k);
+    if (v === DIRT || v === ORE || v === GAS || v === TREASURE) {
+      c.fillStyle = rgb(base); c.fillRect(0, 0, T, T);
+      for (let i = 0; i < 10; i++) { c.fillStyle = rgb(base, rnd(i) < 0.5 ? 0.86 : 1.12); c.fillRect(Math.floor(rnd(i + 20) * 15), Math.floor(rnd(i + 40) * 15), 1 + (rnd(i + 60) < 0.3 ? 1 : 0), 1); }
+      c.fillStyle = rgb(base, 0.8); c.fillRect(0, 15, T, 1);
+      if (v === GAS) { c.fillStyle = 'rgba(150,200,110,0.22)'; c.fillRect(0, 0, T, T); for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(190,230,150,0.45)'; c.fillRect(3 + Math.floor(rnd(i + 80) * 9), 3 + Math.floor(rnd(i + 90) * 9), 2, 2); } }
+      if (v === ORE) {
+        const o = ORES[k];
+        const col = o.color;
+        const n = 3 + (k > 3 ? 1 : 0);
+        for (let i = 0; i < n; i++) {
+          const x = 2 + Math.floor(rnd(i + 100) * 10), y = 2 + Math.floor(rnd(i + 110) * 10), s = 2 + (rnd(i + 120) < 0.5 ? 1 : 0);
+          c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x + 1, y + 1, s, s);
+          c.fillStyle = col; c.fillRect(x, y, s, s);
+          c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(x, y, 1, 1);
+        }
+      }
+      if (v === TREASURE) {
+        c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(4, 5, 9, 8);
+        c.fillStyle = '#c8a050'; c.fillRect(3, 4, 9, 8);
+        c.fillStyle = '#8a6020'; c.fillRect(3, 7, 9, 1); c.fillRect(7, 4, 1, 8);
+        c.fillStyle = '#fff0b0'; c.fillRect(4, 5, 2, 1);
+      }
+    } else if (v === ROCK) {
+      const g0 = [112, 110, 118].map((x, j) => x * 0.7 + base[j] * 0.3);
+      c.fillStyle = rgb(g0, 0.75); c.fillRect(0, 0, T, T);
+      c.fillStyle = rgb(g0); c.fillRect(1, 1, 14, 13);
+      c.fillStyle = rgb(g0, 1.25); c.fillRect(2, 2, 8, 2); c.fillRect(2, 2, 2, 6);
+      c.fillStyle = rgb(g0, 0.65);
+      const cx = 4 + Math.floor(rnd(1) * 7);
+      c.fillRect(cx, 6, 1, 4); c.fillRect(cx + 1, 9, 3, 1); c.fillRect(cx - 2, 5, 2, 1);
+    } else if (v === WALL) {
+      c.fillStyle = '#1a1620'; c.fillRect(0, 0, T, T);
+      c.fillStyle = '#26202e'; c.fillRect(2, 2, 5, 4); c.fillRect(9, 8, 5, 5);
+    }
+    tileCache.set(key, im);
+    return im;
+  }
+
+  function addPart(x, y, n, col, sp = 1.5, life = 30, grav = 0.08) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = Math.random() * sp; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.4, life, max: life, col, grav }); }
+  }
+
+  function events(s) {
+    for (const e of s.fx) {
+      if (e.t === 'dust') { const col = rgb(dirtRGB(e.r), 1.1); addPart(e.c * T + 8 + (Math.random() - 0.5) * 8, e.r * T + 4 + Math.random() * 8, 2, col, 1.2, 20); }
+      else if (e.t === 'break') {
+        const col = e.v === ROCK ? '#9a98a0' : e.v === ORE ? ORES[e.k].color : e.v === LAVA ? '#ff8030' : rgb(dirtRGB(e.r), 1.1);
+        addPart(e.c * T + 8, e.r * T + 8, 8, col, 1.8, 28);
+      } else if (e.t === 'got') floats.push({ x: e.x, y: e.y, text: `${e.name} $${e.value}`, life: 70, col: e.treasure ? '#ffe080' : '#e8f4ff' });
+      else if (e.t === 'boom') { addPart(e.x, e.y, e.big ? 40 : 24, '#ffb040', 3, 34, 0.02); addPart(e.x, e.y, 18, '#605860', 2, 50, -0.02); cam.shake = e.big ? 10 : 6; }
+      else if (e.t === 'lava') { addPart(e.x, e.y, 20, '#ff6020', 2.4, 36); cam.shake = 4; }
+      else if (e.t === 'hurt') { cam.shake = Math.max(cam.shake, 4); floats.push({ x: e.x, y: e.y - 10, text: `-${e.dmg}`, life: 50, col: '#ff7070' }); }
+      else if (e.t === 'win') { cam.shake = 12; }
+    }
+  }
+
+  function draw(s, opts = {}) {
+    events(s);
+    const p = s.p;
+    // カメラ
+    const tx = Math.max(0, Math.min(W * T - VW, p.x - VW / 2));
+    const ty = Math.max(-40, Math.min(H * T - VH, p.y - VH * 0.45));
+    if (opts.snap) { cam.x = tx; cam.y = ty; } else { cam.x += (tx - cam.x) * 0.2; cam.y += (ty - cam.y) * 0.2; }
+    let sx = 0, sy = 0;
+    if (cam.shake > 0) { sx = (Math.random() - 0.5) * cam.shake; sy = (Math.random() - 0.5) * cam.shake; cam.shake *= 0.85; if (cam.shake < 0.3) cam.shake = 0; }
+    const ox = Math.round(cam.x + sx), oy = Math.round(cam.y + sy);
+    // 空
+    const sky = g.createLinearGradient(0, -oy - 40, 0, SURF * T - oy);
+    sky.addColorStop(0, '#6fa8dc'); sky.addColorStop(1, '#cfe6f0');
+    g.fillStyle = sky; g.fillRect(0, 0, VW, VH);
+    if (SURF * T - oy > 0) drawSurface(s, ox, oy);
+    // 地中の背景（掘った穴）
+    const r0 = Math.max(0, Math.floor(oy / T)), r1 = Math.min(H - 1, Math.floor((oy + VH) / T));
+    const c0 = Math.max(0, Math.floor(ox / T)), c1 = Math.min(W - 1, Math.floor((ox + VW) / T));
+    const f = s.f;
+    for (let r = Math.max(r0, SURF); r <= r1; r++) {
+      const base = dirtRGB(r);
+      for (let c = c0; c <= c1; c++) {
+        const v = s.g[r * W + c], x = c * T - ox, y = r * T - oy;
+        if (v === AIR) { g.fillStyle = rgb(base, 0.32); g.fillRect(x, y, T, T); if (hash(c, r) < 0.2) { g.fillStyle = rgb(base, 0.4); g.fillRect(x + 4, y + 6, 3, 2); } continue; }
+        if (v === LAVA) {
+          const ph = Math.sin(f * 0.08 + c * 1.3 + r * 0.7);
+          g.fillStyle = '#c03010'; g.fillRect(x, y, T, T);
+          g.fillStyle = ph > 0 ? '#ff7020' : '#f05018'; g.fillRect(x + 1, y + 1, 14, 14);
+          g.fillStyle = '#ffd060'; g.fillRect(x + 3 + Math.round(ph * 2), y + 4, 3, 2); g.fillRect(x + 9, y + 9 - Math.round(ph * 2), 2, 2);
+          continue;
+        }
+        if (v === CORE) continue;
+        g.drawImage(tileImg(v, r, s.sub[r * W + c], Math.floor(hash(c, r) * 4)), x, y);
+      }
+    }
+    drawCore(s, ox, oy);
+    // もぐら号
+    if (!opts.noMole) drawMole(s, p, ox, oy);
+    // 粒
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const q = parts[i]; q.x += q.vx; q.y += q.vy; q.vy += q.grav; q.vx *= 0.97; q.life--;
+      if (q.life <= 0) { parts.splice(i, 1); continue; }
+      g.globalAlpha = Math.min(1, q.life / q.max * 1.5); g.fillStyle = q.col; g.fillRect(Math.round(q.x - ox), Math.round(q.y - oy), 2, 2);
+    }
+    g.globalAlpha = 1;
+    // 暗さ（深いほど暗く、まわりだけ明るい）
+    const depthT = Math.max(0, p.y / T - SURF);
+    const darkA = Math.min(0.9, depthT * 0.012);
+    if (darkA > 0.02) {
+      dg.globalCompositeOperation = 'source-over';
+      dg.clearRect(0, 0, VW, VH);
+      dg.fillStyle = `rgba(6,4,10,${darkA})`; dg.fillRect(0, 0, VW, VH);
+      dg.globalCompositeOperation = 'destination-out';
+      const lx = p.x - ox, ly = p.y - oy, rad = 92 + (opts.light || 0);
+      const gr = dg.createRadialGradient(lx, ly, 10, lx, ly, rad);
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      dg.fillStyle = gr; dg.fillRect(0, 0, VW, VH);
+      // マグマは自分で光る
+      for (let r = Math.max(r0, SURF); r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const v = s.g[r * W + c];
+        if (v !== LAVA && v !== CORE) continue;
+        const x = c * T + 8 - ox, y = r * T + 8 - oy, rr = v === CORE ? 40 : 22;
+        const g2 = dg.createRadialGradient(x, y, 2, x, y, rr);
+        g2.addColorStop(0, 'rgba(0,0,0,0.85)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
+        dg.fillStyle = g2; dg.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+      }
+      g.drawImage(dark, 0, 0);
+    }
+    // 浮かぶ文字
+    g.font = '8px "BIZ UDPGothic", "Meiryo", sans-serif'; g.textAlign = 'center';
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const t = floats[i]; t.life--; t.y -= 0.35;
+      if (t.life <= 0) { floats.splice(i, 1); continue; }
+      g.globalAlpha = Math.min(1, t.life / 20);
+      g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillText(t.text, Math.round(t.x - ox) + 1, Math.round(t.y - oy) + 1);
+      g.fillStyle = t.col; g.fillText(t.text, Math.round(t.x - ox), Math.round(t.y - oy));
+    }
+    g.globalAlpha = 1;
+    // 傷ついたとき画面のふちを赤く
+    if (p.hurt > 0) { g.fillStyle = `rgba(255,40,40,${p.hurt / 20 * 0.25})`; g.fillRect(0, 0, VW, 3); g.fillRect(0, VH - 3, VW, 3); g.fillRect(0, 0, 3, VH); g.fillRect(VW - 3, 0, 3, VH); }
+  }
+
+  function drawSurface(s, ox, oy) {
+    const gy = SURF * T - oy;
+    // 遠くの山
+    g.fillStyle = '#9cc0c8';
+    for (let i = 0; i < 8; i++) { const x = i * 110 - (ox * 0.3) % 110 - 20, h = 26 + (i * 37 % 20); g.beginPath(); g.moveTo(x, gy); g.lineTo(x + 60, gy - h); g.lineTo(x + 120, gy); g.fill(); }
+    g.fillStyle = '#86b07a';
+    for (let i = 0; i < 12; i++) { const x = i * 70 - (ox * 0.6) % 70 - 20; g.beginPath(); g.ellipse(x + 35, gy, 40, 12 + (i * 13 % 7), 0, Math.PI, 0); g.fill(); }
+    // 草の帯
+    g.fillStyle = '#5a9a40'; g.fillRect(-ox, gy - 2, W * T, 3);
+    // 建物
+    for (const b of BUILD) drawBuilding(b, b.c0 * T - ox, gy, b.c1 - b.c0 + 1, s);
+  }
+
+  function drawBuilding(b, x, gy, wTiles, s) {
+    const w = wTiles * T, h = 34;
+    const col = { fuel: ['#d05040', '#f0e0c0'], sell: ['#4070a0', '#f0e8d0'], shop: ['#806040', '#e8d8b8'], items: ['#609050', '#f0e8d0'] }[b.id];
+    // 柱と壁
+    g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(x + 3, gy - h + 3, w - 4, h - 3);
+    g.fillStyle = col[1]; g.fillRect(x + 2, gy - h + 8, w - 4, h - 8);
+    // 屋根
+    g.fillStyle = col[0];
+    g.beginPath(); g.moveTo(x - 2, gy - h + 10); g.lineTo(x + w / 2, gy - h - 4); g.lineTo(x + w + 2, gy - h + 10); g.fill();
+    // 入口
+    g.fillStyle = '#3a2a20'; g.fillRect(x + w / 2 - 7, gy - 16, 14, 16);
+    g.fillStyle = '#6a5040'; g.fillRect(x + w / 2 - 7, gy - 16, 14, 2);
+    // 看板の絵
+    const ix = x + 8, iy = gy - h + 13;
+    g.fillStyle = '#fff8e8'; g.fillRect(ix - 2, iy - 2, 12, 12);
+    if (b.id === 'fuel') { g.fillStyle = '#d04030'; g.fillRect(ix + 1, iy, 6, 8); g.fillStyle = '#ffd040'; g.fillRect(ix + 2, iy + 2, 4, 3); }
+    else if (b.id === 'sell') { g.fillStyle = '#e0a020'; g.beginPath(); g.arc(ix + 4, iy + 4, 4, 0, 7); g.fill(); g.fillStyle = '#fff0a0'; g.fillRect(ix + 3, iy + 2, 2, 4); }
+    else if (b.id === 'shop') { g.fillStyle = '#707080'; g.fillRect(ix, iy + 3, 8, 2); g.fillRect(ix + 5, iy, 3, 8); }
+    else { g.fillStyle = '#c04030'; g.fillRect(ix + 1, iy + 2, 6, 6); g.fillStyle = '#f0e0a0'; g.fillRect(ix + 3, iy, 2, 3); }
+    // 名前
+    g.font = '7px "BIZ UDPGothic", "Meiryo", sans-serif'; g.textAlign = 'center';
+    const nm = b.name.replace(/（.*）/, '');
+    g.fillStyle = 'rgba(255,250,235,0.85)'; const tw = g.measureText(nm).width; g.fillRect(x + w / 2 - tw / 2 - 2, gy - h - 15, tw + 4, 9);
+    g.fillStyle = '#3a2a20'; g.fillText(nm, x + w / 2, gy - h - 8);
+  }
+
+  function drawCore(s, ox, oy) {
+    const cc = s.coreAt.c, cr = s.coreAt.r;
+    const x = (cc - 1) * T - ox, y = (cr - 1) * T - oy;
+    if (x < -60 || x > VW + 60 || y < -60 || y > VH + 60) return;
+    if (s.over === 'win') return;
+    if (s.g[cr * W + cc] !== CORE) return;
+    const f = s.f, glow = 0.5 + 0.5 * Math.sin(f * 0.05);
+    // 鐘の形
+    g.fillStyle = `rgba(255,220,120,${0.15 + glow * 0.15})`; g.beginPath(); g.ellipse(x + 24, y + 18, 34, 26, 0, 0, 7); g.fill();
+    g.fillStyle = '#7a5a20'; g.fillRect(x + 20, y - 2, 8, 4);
+    g.fillStyle = '#c89838';
+    g.beginPath(); g.moveTo(x + 14, y + 4); g.quadraticCurveTo(x + 24, y - 4, x + 34, y + 4); g.lineTo(x + 40, y + 28); g.lineTo(x + 8, y + 28); g.closePath(); g.fill();
+    g.fillStyle = '#e8c060'; g.fillRect(x + 16, y + 6, 4, 18);
+    g.fillStyle = '#a07828'; g.fillRect(x + 6, y + 27, 36, 4);
+    g.fillStyle = '#7a5a20'; g.fillRect(x + 12, y + 16, 24, 2);
+  }
+
+  function drawMole(s, p, ox, oy) {
+    const x = Math.round(p.x - ox), y = Math.round(p.y - oy), f = s.f;
+    const face = p.face;
+    const d = p.drill;
+    let dx = face, dy = 0;
+    if (d) { dx = Math.sign(d.c * T + 8 - d.x0) || 0; dy = d.r * T > d.y0 ? 1 : 0; if (dy) dx = 0; }
+    const shakeX = d ? ((f >> 1) & 1) : 0;
+    const bx = x + shakeX;
+    // 噴射
+    if (p.thrust) {
+      const fl = 3 + ((f >> 1) & 3);
+      g.fillStyle = '#ffd060'; g.fillRect(bx - 2, y + 6, 4, fl);
+      g.fillStyle = '#ff7020'; g.fillRect(bx - 1, y + 6 + fl, 2, 2);
+    }
+    // 本体
+    g.fillStyle = p.hurt > 0 && (f & 2) ? '#ffffff' : '#e8a030';
+    g.fillRect(bx - 6, y - 4, 12, 8);
+    g.fillStyle = '#c07818'; g.fillRect(bx - 6, y + 2, 12, 2);
+    // 窓ともぐら
+    g.fillStyle = '#a8d8f0'; g.fillRect(bx - 3 + face, y - 7, 6, 4);
+    g.fillStyle = '#6a4a3a'; g.fillRect(bx - 1 + face, y - 6, 3, 3);
+    g.fillStyle = '#ffb0a0'; g.fillRect(bx + face + (face > 0 ? 1 : -1), y - 5, 1, 1);
+    g.fillStyle = '#e8a030'; g.fillRect(bx - 4 + face, y - 8, 8, 1);
+    // キャタピラ
+    g.fillStyle = '#3a3440'; g.fillRect(bx - 7, y + 4, 14, 3);
+    g.fillStyle = '#6a6470';
+    for (let i = 0; i < 4; i++) g.fillRect(bx - 6 + i * 4 + ((f >> 2) & 1) * (Math.abs(p.vx) > 0.2 ? 1 : 0), y + 5, 2, 1);
+    // ドリル
+    const spin = (f >> 1) & 1;
+    g.fillStyle = '#b8b8c8';
+    if (dy > 0) { g.fillRect(bx - 3, y + 7, 6, 2); g.fillRect(bx - 2, y + 9, 4, 2); g.fillRect(bx - 1, y + 11, 2, 2); g.fillStyle = '#787888'; g.fillRect(bx - 2 + spin, y + 8, 1, 3); }
+    else { const sx = dx >= 0 ? 1 : -1; const ex = bx + sx * 6; g.fillRect(ex + (sx > 0 ? 0 : -2), y - 3, 2, 6); g.fillRect(ex + (sx > 0 ? 2 : -4), y - 2, 2, 4); g.fillRect(ex + (sx > 0 ? 4 : -5), y - 1, 1, 2); g.fillStyle = '#787888'; g.fillRect(ex + (sx > 0 ? 1 : -2), y - 2 + spin * 2, 2, 1); }
+  }
+
+  return { draw, cam, clear: () => { parts.length = 0; floats.length = 0; } };
+}

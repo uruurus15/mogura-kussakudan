@@ -1,0 +1,292 @@
+// sim.js — 世界の生成と、掘る・飛ぶ・売るの中身（60Hz 固定・DOM 非依存）
+import { T, W, H, SURF, K, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, TREASURES, UPS, ITEMS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, depthM } from './data.js';
+export { K };
+
+function rnd(s) { let t = (s.seed += 0x6D2B79F5) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+function fx(s, t, o = {}) { o.t = t; s.fx.push(o); }
+function snd(s, n) { s.fx.push({ t: 'snd', n }); }
+
+// ---------- 世界 ----------
+function genWorld(s) {
+  const g = new Uint8Array(W * H), sub = new Uint8Array(W * H);
+  const set = (c, r, v, k = 0) => { g[r * W + c] = v; sub[r * W + c] = k; };
+  for (let r = SURF; r < H; r++) for (let c = 0; c < W; c++) {
+    const d = r - SURF;
+    if (c === 0 || c === W - 1 || r === H - 1) { set(c, r, WALL); continue; }
+    let v = DIRT, k = 0;
+    const x = rnd(s);
+    const rockP = Math.min(0.2, 0.015 + d * 0.0011), gasP = d >= 40 ? Math.min(0.03, 0.01 + (d - 40) * 0.0002) : 0, lavaP = d >= 110 ? Math.min(0.05, 0.015 + (d - 110) * 0.0005) : 0;
+    const oreP = 0.11 + Math.min(0.04, d * 0.0003);
+    if (d < 2) v = DIRT;
+    else if (x < rockP) v = ROCK;
+    else if (x < rockP + gasP) v = GAS;
+    else if (x < rockP + gasP + lavaP) v = LAVA;
+    else if (x < rockP + gasP + lavaP + oreP) {
+      v = ORE;
+      const avail = ORES.map((o, i) => [o, i]).filter(([o]) => o.depth <= d);
+      // 深い鉱石ほど出やすく、浅い鉱石も少しは残る
+      let pickI = avail.length - 1;
+      const y = rnd(s);
+      if (y < 0.45) pickI = avail.length - 1; else if (y < 0.75) pickI = Math.max(0, avail.length - 2); else if (y < 0.9) pickI = Math.max(0, avail.length - 3); else pickI = Math.floor(rnd(s) * avail.length);
+      k = avail[pickI][1];
+    } else if (d > 20 && x < rockP + gasP + lavaP + oreP + 0.0025) { v = TREASURE; k = Math.min(TREASURES.length - 1, Math.floor(rnd(s) * (1 + d / 70))); }
+    set(c, r, v, k);
+  }
+  // 岩は固まりに（となりの岩を少し広げる）
+  for (let r = SURF + 4; r < H - 8; r++) for (let c = 1; c < W - 1; c++) if (g[r * W + c] === ROCK && rnd(s) < 0.35) { const nc = c + (rnd(s) < 0.5 ? 1 : -1); if (g[r * W + nc] === DIRT) set(nc, r, ROCK); }
+  // マグマは横に流れる
+  for (let r = SURF + 110; r < H - 8; r++) for (let c = 1; c < W - 2; c++) if (g[r * W + c] === LAVA && rnd(s) < 0.4 && g[r * W + c + 1] === DIRT) set(c + 1, r, LAVA);
+  // 底: 眠り鐘のまわり
+  const cr = H - 5, cc = Math.floor(W / 2);
+  // 眠り鐘の間: 岩の床の上の小部屋
+  for (let r = cr - 3; r <= cr; r++) for (let c = cc - 4; c <= cc + 4; c++) set(c, r, AIR);
+  for (let c = cc - 5; c <= cc + 5; c++) set(c, cr + 1, ROCK);
+  for (let r = cr - 1; r <= cr; r++) for (let c = cc - 1; c <= cc + 1; c++) set(c, r, CORE);
+  s.coreAt = { c: cc, r: cr };
+  s.g = g; s.sub = sub;
+}
+export const tileAt = (s, c, r) => (c < 0 || c >= W || r >= H) ? WALL : r < 0 ? AIR : s.g[r * W + c];
+const solid = v => v !== AIR;
+const drillable = v => v === DIRT || v === ORE || v === GAS || v === LAVA || v === TREASURE || v === CORE;
+
+export function newGame(seed = 1) {
+  const s = { seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0 }, prevIn: 0, sold: 0 };
+  genWorld(s);
+  s.p = { x: 20 * T + 8, y: (SURF - 1) * T + 10, w: 12, h: 12, vx: 0, vy: 0, ground: false, face: 1, drill: null, hull: UPS.hull.val[0], fuel: UPS.tank.val[0], cargo: [], hurt: 0, thrust: false };
+  return s;
+}
+export const maxHull = s => UPS.hull.val[s.lv.hull];
+export const maxFuel = s => UPS.tank.val[s.lv.tank];
+export const maxCargo = s => UPS.cargo.val[s.lv.cargo];
+export const cargoValue = s => s.p.cargo.reduce((a, o) => a + o.value, 0);
+export function playerRow(s) { return Math.floor(s.p.y / T); }
+export function hardness(row) { const d = Math.max(0, row - SURF); return 16 + d * 0.22; }
+
+// ---------- 毎フレーム ----------
+export function step(s, inp) {
+  s.fx = [];
+  const P = inp & ~s.prevIn; s.prevIn = inp;
+  if (s.over) return;
+  s.f++;
+  const p = s.p;
+  if (p.hurt > 0) p.hurt--;
+  const eng = UPS.engine.val[s.lv.engine];
+  // 道具
+  if (P & K.I1) useItem(s, 'repair');
+  if (P & K.I2) useItem(s, 'fuel');
+  if (P & K.I3) useItem(s, 'dyn');
+  if (P & K.I4) useItem(s, 'tele');
+  if (p.drill) { updateDrill(s); return; }
+  // 動く
+  const mx = ((inp & K.R) ? 1 : 0) - ((inp & K.L) ? 1 : 0);
+  if (mx) p.face = mx;
+  const acc = p.ground ? 0.32 : 0.2, maxV = 2.1 * eng;
+  p.vx += mx * acc;
+  if (!mx) p.vx *= p.ground ? 0.7 : 0.95;
+  p.vx = Math.max(-maxV, Math.min(maxV, p.vx));
+  p.thrust = !!(inp & K.U) && p.fuel > 0;
+  if (p.thrust) { p.vy -= 0.42 * eng; p.fuel -= 0.0035; }
+  p.vy += 0.24;
+  p.vy = Math.max(-2.6 * eng, Math.min(6, p.vy));
+  p.fuel -= 0.0008; // 何もしなくても少しずつ減る
+  // 横
+  p.x += p.vx;
+  if (collide(s, p, 'x')) p.vx = 0;
+  // 縦
+  const vyBefore = p.vy;
+  p.y += p.vy;
+  const wasGround = p.ground;
+  p.ground = false;
+  if (collide(s, p, 'y')) {
+    if (vyBefore > 0) {
+      p.ground = true;
+      if (vyBefore > 5) { const dmg = Math.round((vyBefore - 5) * 10); hurt(s, dmg, '落ちた衝撃'); }
+      else if (!wasGround && vyBefore > 1.5) snd(s, 'land');
+    }
+    p.vy = 0;
+  }
+  if (p.y < 6) { p.y = 6; p.vy = 0; }
+  // 掘りはじめ
+  if (p.ground) {
+    const c = Math.floor(p.x / T), r = Math.floor((p.y + p.h / 2 + 1) / T);
+    if ((inp & K.D) && !mx) {
+      const v = tileAt(s, c, r), dx = c * T + 8 - p.x;
+      if (drillable(v)) {
+        if (Math.abs(dx) < 2.5) startDrill(s, c, r);
+        else { p.x += Math.sign(dx) * Math.min(Math.abs(dx), 1.5); p.vx = 0; } // マスの真ん中へ寄せてから掘る
+      } else if (v === ROCK && (P & K.D)) { msg(s, '岩はかたくて掘れない（ダイナマイトなら壊せる）'); snd(s, 'clank'); }
+    } else if (mx) sideDrill(s, mx);
+  } else if (mx && p.thrust && Math.abs(p.vy) < 0.9) sideDrill(s, mx, true); // 浮きながら横も掘れる（しばらく押しつけたとき）
+  if (!mx || p.ground) p.push = null;
+  p.fuel = Math.max(0, p.fuel);
+  if (p.fuel <= 0 && !p.ground) { /* 落ちるだけ */ }
+  if (p.fuel <= 0 && playerRow(s) >= SURF) rescue(s, '燃料が切れた');
+  s.maxDepth = Math.max(s.maxDepth, depthM(playerRow(s)));
+}
+
+function collide(s, p, axis) {
+  const x0 = Math.floor((p.x - p.w / 2) / T), x1 = Math.floor((p.x + p.w / 2 - 0.01) / T);
+  const y0 = Math.floor((p.y - p.h / 2) / T), y1 = Math.floor((p.y + p.h / 2 - 0.01) / T);
+  let hit = false;
+  for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
+    if (!solid(tileAt(s, c, r))) continue;
+    hit = true;
+    if (axis === 'x') {
+      if (p.vx > 0) p.x = c * T - p.w / 2; else if (p.vx < 0) p.x = (c + 1) * T + p.w / 2;
+      else { const cx = c * T + 8; p.x += p.x < cx ? -0.5 : 0.5; }
+    } else {
+      if (p.vy > 0) p.y = r * T - p.h / 2; else if (p.vy < 0) p.y = (r + 1) * T + p.h / 2;
+    }
+    return hit;
+  }
+  return hit;
+}
+
+function sideDrill(s, mx, hover = false) {
+  const p = s.p, c = Math.floor(p.x / T);
+  const cr = Math.floor(p.y / T), nc = Math.floor((p.x + mx * (p.w / 2 + 2)) / T);
+  // 横のマスに体がきちんと収まる高さのときだけ
+  if (Math.abs(p.y - (cr * T + 8)) > 5) { p.push = null; return; }
+  const v = tileAt(s, nc, cr);
+  if (nc === c || !drillable(v) || Math.abs(p.vx) >= 0.6) { p.push = null; return; }
+  if (hover) {
+    const key = nc + ',' + cr;
+    if (!p.push || p.push.key !== key) p.push = { key, n: 0 };
+    if (++p.push.n < 12) return;
+    p.push = null;
+  }
+  startDrill(s, nc, cr);
+}
+function startDrill(s, c, r) {
+  const v = tileAt(s, c, r), p = s.p;
+  if (v === CORE && s.lv.drill < CORE_DRILL) { msg(s, `眠り鐘はかたい。ドリルを Lv${CORE_DRILL + 1} 以上にしよう`); snd(s, 'clank'); return; }
+  const dur = Math.max(6, Math.round(hardness(r) * (v === CORE ? 4 : 1) / UPS.drill.val[s.lv.drill]));
+  p.drill = { c, r, t: 0, dur, x0: p.x, y0: p.y, x1: c * T + 8, y1: r * T + T - p.h / 2 - 0.01 };
+  p.vx = p.vy = 0;
+  snd(s, 'drill');
+}
+function updateDrill(s) {
+  const p = s.p, d = p.drill;
+  d.t++;
+  p.fuel = Math.max(0, p.fuel - 0.004);
+  const k = Math.min(1, d.t / d.dur);
+  p.x = d.x0 + (d.x1 - d.x0) * k; p.y = d.y0 + (d.y1 - d.y0) * k;
+  if (d.t % 6 === 0) fx(s, 'dust', { c: d.c, r: d.r, x: p.x, y: p.y });
+  if (d.t % 18 === 0) snd(s, 'drill');
+  if (d.t >= d.dur) {
+    p.drill = null;
+    p.x = d.x1; p.y = d.r * T + 8 + (T / 2 - p.h / 2) - 0.01 - (T / 2 - p.h / 2);
+    p.y = d.r * T + T - p.h / 2 - 0.01;
+    p.ground = true;
+    breakTile(s, d.c, d.r);
+  }
+}
+function breakTile(s, c, r) {
+  const i = r * W + c, v = s.g[i], k = s.sub[i];
+  s.g[i] = AIR;
+  fx(s, 'break', { c, r, v, k });
+  const p = s.p;
+  if (v === ORE || v === TREASURE) {
+    const item = v === ORE ? { kind: 'ore', i: k, name: ORES[k].name, value: ORES[k].value } : { kind: 'treasure', name: TREASURES[k].name, value: TREASURES[k].value };
+    if (p.cargo.length < maxCargo(s)) { p.cargo.push(item); snd(s, v === ORE ? 'ore' : 'treasure'); fx(s, 'got', { x: c * T + 8, y: r * T, name: item.name, value: item.value, treasure: v === TREASURE }); }
+    else { msg(s, `荷台がいっぱいで ${item.name} を積めなかった`); snd(s, 'no'); }
+  } else if (v === GAS) {
+    hurt(s, 12 + Math.round((r - SURF) * 0.12), 'ガスの爆発'); fx(s, 'boom', { x: c * T + 8, y: r * T + 8 }); snd(s, 'boom');
+  } else if (v === LAVA) {
+    const dmg = Math.round((30 + (r - SURF) * 0.15) * (1 - UPS.rad.val[s.lv.rad]));
+    hurt(s, dmg, 'マグマの熱'); fx(s, 'lava', { x: c * T + 8, y: r * T + 8 }); snd(s, 'sizzle');
+  } else if (v === CORE) {
+    // まわりの鐘のマスもまとめて掘り出す
+    for (let y = s.coreAt.r - 1; y <= s.coreAt.r; y++) for (let x = s.coreAt.c - 1; x <= s.coreAt.c + 1; x++) s.g[y * W + x] = AIR;
+    s.over = 'win'; snd(s, 'win'); fx(s, 'win', {});
+  }
+}
+
+function hurt(s, dmg, why) {
+  const p = s.p;
+  if (dmg <= 0) return;
+  p.hull -= dmg; p.hurt = 20;
+  fx(s, 'hurt', { dmg, why, x: p.x, y: p.y }); snd(s, 'hurt');
+  if (p.hull <= 0) rescue(s, `${why}で装甲がこわれた`);
+}
+function msg(s, text) { fx(s, 'msg', { text }); }
+
+// 燃料切れ・故障: 地上へ運ばれるが、積み荷はなくなり、運び賃を取られる
+function rescue(s, why) {
+  const p = s.p;
+  const fee = Math.min(s.money, 100 + depthM(playerRow(s)) * 3);
+  s.money -= fee; s.rescues++;
+  const lost = p.cargo.length;
+  p.cargo = []; p.hull = Math.max(1, Math.round(maxHull(s) * 0.3)); p.fuel = maxFuel(s) * 0.6;
+  p.x = 20 * T + 8; p.y = (SURF - 1) * T + 10; p.vx = p.vy = 0; p.drill = null;
+  fx(s, 'rescue', { why, fee, lost }); snd(s, 'rescue');
+}
+
+// ---------- 道具・店 ----------
+export function useItem(s, id) {
+  const p = s.p;
+  if (!s.items[id]) { msg(s, `${ITEMS[id].name}を持っていない`); snd(s, 'no'); return false; }
+  if (p.drill && id !== 'tele') return false;
+  s.items[id]--;
+  if (id === 'repair') { p.hull = Math.min(maxHull(s), p.hull + 40); snd(s, 'repair'); }
+  else if (id === 'fuel') { p.fuel = Math.min(maxFuel(s), p.fuel + 8); snd(s, 'fuelup'); }
+  else if (id === 'dyn') {
+    const c0 = Math.floor(p.x / T), r0 = Math.floor(p.y / T);
+    for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) {
+      if (r < SURF || c <= 0 || c >= W - 1 || r >= H - 1) continue;
+      const v = tileAt(s, c, r);
+      if (v === CORE || v === AIR || v === WALL) continue;
+      if (v === ORE || v === TREASURE) { breakTile(s, c, r); continue; }
+      s.g[r * W + c] = AIR; fx(s, 'break', { c, r, v, k: 0 });
+    }
+    hurt(s, 5, 'ダイナマイト'); fx(s, 'boom', { x: p.x, y: p.y, big: true }); snd(s, 'boom');
+  } else if (id === 'tele') { p.drill = null; p.x = 20 * T + 8; p.y = (SURF - 1) * T + 10; p.vx = p.vy = 0; snd(s, 'tele'); fx(s, 'tele', {}); }
+  return true;
+}
+export function buildingHere(s) {
+  const p = s.p;
+  if (playerRow(s) !== SURF - 1 || !p.ground) return null;
+  const c = Math.floor(p.x / T);
+  return BUILD.find(b => c >= b.c0 && c <= b.c1) || null;
+}
+export function refuel(s) {
+  const need = maxFuel(s) - s.p.fuel;
+  if (need < 0.05) return 0;
+  const can = Math.min(need, s.money / FUEL_PRICE);
+  if (can < 3 && s.p.fuel < maxFuel(s) * 0.5) { s.p.fuel = maxFuel(s) * 0.5; fx(s, 'msg', { text: '村の人が燃料を少し分けてくれた' }); snd(s, 'fuelup'); return 0; }
+  if (can <= 0) { snd(s, 'no'); return 0; }
+  const cost = Math.ceil(can * FUEL_PRICE);
+  s.money -= cost; s.p.fuel += can; snd(s, 'fuelup');
+  return cost;
+}
+export function sellAll(s) {
+  const v = cargoValue(s);
+  if (!v) return 0;
+  s.money += v; s.earned += v; s.sold += s.p.cargo.length; s.p.cargo = [];
+  snd(s, 'sell');
+  return v;
+}
+export function repair(s) {
+  const need = maxHull(s) - s.p.hull;
+  if (need <= 0) return 0;
+  const can = Math.min(need, Math.floor(s.money / REPAIR_PRICE));
+  if (can <= 0) { snd(s, 'no'); return 0; }
+  s.money -= can * REPAIR_PRICE; s.p.hull += can; snd(s, 'repair');
+  return can * REPAIR_PRICE;
+}
+export function buyUp(s, id) {
+  const lv = s.lv[id], c = UPS[id].costs[lv + 1];
+  if (c === undefined || s.money < c) { snd(s, 'no'); return false; }
+  s.money -= c; s.lv[id]++;
+  if (id === 'hull') s.p.hull = maxHull(s);
+  if (id === 'tank') s.p.fuel = maxFuel(s);
+  snd(s, 'upgrade');
+  return true;
+}
+export function buyItem(s, id) {
+  const c = ITEMS[id].price;
+  if (s.money < c) { snd(s, 'no'); return false; }
+  s.money -= c; s.items[id]++; snd(s, 'buy');
+  return true;
+}
+export function summary(s) { return { time: s.f / 60, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, lv: { ...s.lv } }; }
