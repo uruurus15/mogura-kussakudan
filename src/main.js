@@ -1,5 +1,5 @@
 // main.js — 画面・操作・ループ・店・保存
-import { TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM } from './data.js';
+import { TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { newQuest, questHave, deliverQuest, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
@@ -35,9 +35,17 @@ function writeSave() {
 function readSave() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return o && o.v === 1 ? o : null; } catch (e) { return null; } }
 function loadGame(o) {
   const g = newGame(1);
-  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0, mark: o.mark || null, lost: o.lost || [], crewHome: o.crewHome || 0 });
+  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: o.items, coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0, mark: o.mark || null, crewHome: o.crewHome || 0 });
   g.items = Object.assign({ repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0 }, g.items);
-  g.g = unb64(o.g); g.sub = unb64(o.sub);
+  const fresh = g.lost; g.g = unb64(o.g); g.sub = unb64(o.sub);
+  if (o.lost) g.lost = o.lost;
+  else { // 迷子の仲間より前のセーブ: 新しい盤と同じ場所に小部屋を掘っておく
+    g.lost = fresh;
+    for (const m of fresh) {
+      for (let rr = m.r - 1; rr <= m.r; rr++) for (let cc = m.c - 1; cc <= m.c + 1; cc++) { g.g[rr * W + cc] = AIR; g.sub[rr * W + cc] = 0; }
+      for (let cc = m.c - 1; cc <= m.c + 1; cc++) { g.g[(m.r + 1) * W + cc] = ROCK; g.sub[(m.r + 1) * W + cc] = 0; }
+    }
+  }
   Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0 });
   g.mile = Math.floor((o.maxDepth || 0) / 50);
   return g;
