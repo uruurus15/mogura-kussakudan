@@ -114,8 +114,9 @@ export function createRenderer(canvas) {
     if (cam.shake > 0) { sx = (Math.random() - 0.5) * cam.shake; sy = (Math.random() - 0.5) * cam.shake; cam.shake *= 0.85; if (cam.shake < 0.3) cam.shake = 0; }
     const ox = Math.round(cam.x + sx), oy = Math.round(cam.y + sy);
     // 空
+    const sc = skyCols(s);
     const sky = g.createLinearGradient(0, -oy - 40, 0, SURF * T - oy);
-    sky.addColorStop(0, '#6fa8dc'); sky.addColorStop(1, '#cfe6f0');
+    sky.addColorStop(0, sc[0]); sky.addColorStop(1, sc[1]);
     g.fillStyle = sky; g.fillRect(0, 0, VW, VH);
     if (SURF * T - oy > 0) drawSurface(s, ox, oy);
     // 地中の背景（掘った穴）
@@ -215,11 +216,28 @@ export function createRenderer(canvas) {
     if (p.hurt > 0) { g.fillStyle = `rgba(255,40,40,${p.hurt / 20 * 0.25})`; g.fillRect(0, 0, VW, 3); g.fillRect(0, VH - 3, VW, 3); g.fillRect(0, 0, 3, VH); g.fillRect(VW - 3, 0, 3, VH); }
   }
 
+  // 昼と夜: 4分でひとめぐり。0=朝 0.25=昼 0.5=夕 0.75=夜
+  const DAY_F = 60 * 240;
+  function dayPhase(s) { return ((s.f + DAY_F * 0.15) % DAY_F) / DAY_F; }
+  function nightness(s) { const d = dayPhase(s); return d < 0.55 ? 0 : d < 0.65 ? (d - 0.55) / 0.1 : d < 0.92 ? 1 : 1 - (d - 0.92) / 0.08; }
+  function duskness(s) { const d = dayPhase(s); const a = Math.max(0, 1 - Math.abs(d - 0.58) / 0.07), b = Math.max(0, 1 - Math.abs(d - 0.96) / 0.05); return Math.max(a, b * 0.7); }
+  const mix = (a, b, k) => { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const ch = sh => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k); return `rgb(${ch(16)},${ch(8)},${ch(0)})`; };
+  const mixRGB = (a, b, k) => { const m = s2 => parseInt(s2.slice(1), 16); return '#' + [16, 8, 0].map(sh => Math.round(((m(a) >> sh) & 255) * (1 - k) + ((m(b) >> sh) & 255) * k).toString(16).padStart(2, '0')).join(''); };
+  function skyCols(s) {
+    const n = nightness(s), d = duskness(s);
+    let top = mixRGB('#6fa8dc', '#0e1630', n), bot = mixRGB('#cfe6f0', '#283a64', n);
+    if (d > 0) { top = mixRGB(top, '#c0605a', d * 0.6); bot = mixRGB(bot, '#f0b070', d * 0.75); }
+    return [top, bot];
+  }
   function drawSurface(s, ox, oy) {
     const gy = SURF * T - oy;
-    // 太陽と雲
-    g.fillStyle = 'rgba(255,250,220,0.9)'; g.beginPath(); g.arc(380 - ox * 0.05, gy - 70, 12, 0, 7); g.fill();
-    g.fillStyle = 'rgba(255,250,220,0.25)'; g.beginPath(); g.arc(380 - ox * 0.05, gy - 70, 20, 0, 7); g.fill();
+    const night = nightness(s), dusk = duskness(s), ph = dayPhase(s);
+    // 星
+    if (night > 0) for (let i = 0; i < 40; i++) { const x = (hash(i, 7) * 520 - ox * 0.03) % 480, y = gy - 30 - hash(i, 8) * 140; if (y < -2) continue; const tw = 0.5 + 0.5 * Math.sin(s.f * 0.05 + i); g.fillStyle = `rgba(255,255,230,${night * (0.4 + 0.5 * tw)})`; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+    // 太陽と月（空をまたいで動く）
+    const sunK = ph < 0.6 ? ph / 0.6 : -1, moonK = ph >= 0.55 ? (ph - 0.55) / 0.45 : -1;
+    if (sunK >= 0) { const x = 40 + sunK * 400 - ox * 0.05, y = gy - 40 - Math.sin(sunK * Math.PI) * 50; g.fillStyle = dusk > 0.3 ? 'rgba(255,200,140,0.95)' : 'rgba(255,250,220,0.9)'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); g.fillStyle = 'rgba(255,240,200,0.25)'; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fill(); }
+    if (moonK >= 0) { const x = 40 + moonK * 400 - ox * 0.05, y = gy - 40 - Math.sin(moonK * Math.PI) * 55; g.fillStyle = `rgba(240,240,220,${Math.min(1, night + 0.2)})`; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = skyCols(s)[0]; g.beginPath(); g.arc(x + 4, y - 2, 8, 0, 7); g.fill(); }
     const tt = performance.now() / 1000;
     for (let i = 0; i < 6; i++) { const cx = ((i * 157 + tt * (4 + i)) % 700) - 100 - ox * 0.15, cy = gy - 50 - (i * 23 % 40); g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(cx, cy, 22, 6, 0, 0, 7); g.ellipse(cx + 12, cy - 4, 12, 6, 0, 0, 7); g.ellipse(cx - 10, cy - 2, 10, 5, 0, 0, 7); g.fill(); }
     // 遠くの山
@@ -231,6 +249,47 @@ export function createRenderer(canvas) {
     g.fillStyle = '#5a9a40'; g.fillRect(-ox, gy - 2, W * T, 3);
     // 建物
     for (const b of BUILD) drawBuilding(b, b.c0 * T - ox, gy, b.c1 - b.c0 + 1, s);
+    // 村の人と、連れ帰った仲間
+    drawVillagers(s, ox, gy);
+    // 夜は全体を暗く、窓とちょうちんに灯
+    if (night > 0 || dusk > 0) {
+      g.fillStyle = `rgba(12,20,50,${night * 0.45})`; g.fillRect(0, 0, VW, gy + 2);
+      if (dusk > 0) { g.fillStyle = `rgba(240,120,60,${dusk * 0.12})`; g.fillRect(0, 0, VW, gy + 2); }
+      const lit = Math.max(night, dusk * 0.6);
+      for (const b of BUILD) {
+        const x = b.c0 * T - ox, w = (b.c1 - b.c0 + 1) * T;
+        const wx = x + w - 14, wy = gy - 26;
+        const gl = g.createRadialGradient(wx + 4, wy + 4, 1, wx + 4, wy + 4, 22); gl.addColorStop(0, `rgba(255,200,110,${0.45 * lit})`); gl.addColorStop(1, 'rgba(255,200,110,0)');
+        g.fillStyle = gl; g.fillRect(wx - 18, wy - 18, 44, 44);
+        g.fillStyle = `rgba(255,220,140,${0.9 * lit})`; g.fillRect(wx, wy, 8, 7); g.fillStyle = `rgba(120,80,40,${lit})`; g.fillRect(wx + 3, wy, 1, 7); g.fillRect(wx, wy + 3, 8, 1);
+        // 入口のちょうちん
+        const lx = x + w / 2 + 10, ly = gy - 20 + Math.sin(s.f * 0.04 + b.c0) * 0.8;
+        const lg = g.createRadialGradient(lx, ly, 1, lx, ly, 16); lg.addColorStop(0, `rgba(255,150,70,${0.5 * lit})`); lg.addColorStop(1, 'rgba(255,150,70,0)');
+        g.fillStyle = lg; g.fillRect(lx - 16, ly - 16, 32, 32);
+        g.fillStyle = `rgba(230,80,50,${0.4 + 0.6 * lit})`; g.fillRect(lx - 2, ly - 3, 4, 5);
+      }
+    }
+  }
+  function drawVillagers(s, ox, gy) {
+    const t = s.f;
+    const walkers = [
+      { home: 8.5, range: 40, sp: 0.011, hat: '#c84030', ph: 0 },
+      { home: 19, range: 70, sp: 0.008, hat: '#3a70b0', ph: 2 },
+      { home: 31, range: 45, sp: 0.013, hat: '#5a9a40', ph: 4 },
+    ];
+    for (const v of walkers) {
+      const k = Math.sin(t * v.sp + v.ph), x = Math.round(v.home * T + k * v.range - ox), y = gy - 2;
+      if (x < -10 || x > VW + 10) continue;
+      const dir = Math.cos(t * v.sp + v.ph) >= 0 ? 1 : -1, step = (t >> 3) & 1;
+      g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(x - 3, y, 7, 1);
+      g.fillStyle = '#7a5a48'; g.fillRect(x - 3, y - 7, 6, 6);
+      g.fillStyle = '#5a4030'; g.fillRect(x - 2 + step, y - 1, 2, 1); g.fillRect(x + 1 - step, y - 1, 2, 1);
+      g.fillStyle = '#ffb0a0'; g.fillRect(x + (dir > 0 ? 2 : -3), y - 5, 1, 1);
+      g.fillStyle = '#000'; g.fillRect(x + (dir > 0 ? 1 : -2), y - 6, 1, 1);
+      g.fillStyle = v.hat; g.fillRect(x - 3, y - 9, 6, 2); g.fillRect(x - 4, y - 8, 8, 1);
+    }
+    // 連れ帰った仲間: 買い取り所の前で手をふる
+    if (s.lost) { let k = 0; for (const m of s.lost) if (m.state === 'home') { const x = Math.round((16 + k * 1.2) * T - ox), y = gy - 3; drawBuddy(x, y, t + k * 13, false); const up = ((t + k * 9) >> 4) & 1; g.fillStyle = '#6a4a3a'; g.fillRect(x + 3, y - 4 - up * 2, 2, 2); k++; } }
   }
 
   function drawBuilding(b, x, gy, wTiles, s) {
