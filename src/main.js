@@ -1,5 +1,6 @@
 // main.js — 画面・操作・ループ・店・保存
 import { TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
+import { ACH, loadAch, saveAch, checkAch } from './ach.js';
 import { newQuest, questHave, deliverQuest, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
@@ -53,7 +54,33 @@ function loadGame(o) {
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ } }
 
 // ---------- 画面の切り替え ----------
-const screens = ['title', 'howto', 'pause', 'result', 'shop'];
+const screens = ['title', 'howto', 'pause', 'result', 'shop', 'ach'];
+// 実績
+const achHave = loadAch();
+let achQ = [], achBusy = false;
+function achieve(evs) {
+  const got = checkAch(achHave, s, evs);
+  if (!got.length) return;
+  saveAch(achHave);
+  achQ.push(...got); if (!achBusy) popAch();
+}
+function popAch() {
+  const a = achQ.shift(); if (!a) { achBusy = false; return; }
+  achBusy = true;
+  const el = $('achpop'); el.innerHTML = `<small>実績</small><b>${a.name}</b><i>${a.desc}</i>`;
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  audio.play('mile');
+  setTimeout(popAch, 2600);
+}
+function buildAch() {
+  const box = $('ach-list'); box.innerHTML = '';
+  for (const a of ACH) {
+    const d = document.createElement('div'); d.className = 'achrow' + (achHave[a.id] ? ' got' : '');
+    d.innerHTML = `<b>${achHave[a.id] ? '★' : '☆'} ${a.name}</b><span>${a.desc}</span>`;
+    box.appendChild(d);
+  }
+  $('ach-count').textContent = `${ACH.filter(a => achHave[a.id]).length} / ${ACH.length}`;
+}
 function show(name) {
   if (name !== mode) shownAt = performance.now();
   mode = name;
@@ -69,6 +96,8 @@ function click(id, fn) { $(id).addEventListener('click', () => { if (guard()) re
 click('b-new', () => { if (readSave() && !confirm('いまの記録を消して、はじめから掘りますか？')) return; startNew(); });
 click('b-cont', () => { const o = readSave(); if (o) { s = loadGame(o); R.clear(); show('play'); R.draw(s, { snap: true }); } });
 click('b-howto', () => show('howto'));
+click('b-ach', () => { buildAch(); show('ach'); });
+click('b-ach-back', () => show('title'));
 click('b-how-back', () => show('title'));
 click('b-resume', () => show('play'));
 click('b-quit', () => { writeSave(); titleScreen(); });
@@ -213,6 +242,7 @@ function hud() {
 }
 
 function handleFx() {
+  if (s.fx.length || s.f % 30 === 0) achieve(new Set(s.fx.map(e => e.t)));
   for (const e of s.fx) {
     if (e.t === 'snd') audio.play(e.n);
     else if (e.t === 'msg') toast(e.text);

@@ -69,3 +69,17 @@ h2 { margin: 0 0 0.2em; font-weight: normal; font-size: 2em; color: #ffe9b0; let
 
 .bk { display: inline-block; margin: 2px 3px 0 0; padding: 0 5px; border: 1px solid #555; border-radius: 3px; color: #777; font-size: 0.9em; }
 .bk.on { color: var(--c); border-color: var(--c); }
+
+#ach-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35em 0.8em; max-width: 46em; margin: 0.5em auto; text-align: left; }
+.achrow { padding: 0.35em 0.6em; border-radius: 6px; background: rgba(30,22,16,0.85); border: 1px solid #5a4a38; opacity: 0.6; }
+.achrow b { display: block; font-size: 0.95em; }
+.achrow span { font-size: 0.78em; opacity: 0.85; }
+.achrow.got { opacity: 1; border-color: #ffc040; box-shadow: 0 0 8px rgba(255,192,64,0.3); }
+.achrow.got b { color: #ffd870; }
+#achpop { position: absolute; right: 1em; top: 3.2em; z-index: 50; min-width: 14em; padding: 0.5em 0.9em; border-radius: 8px; background: rgba(28,20,12,0.94); border: 2px solid #ffc040; color: #f8ecd0; box-shadow: 0 0 14px rgba(255,192,64,0.45); pointer-events: none; opacity: 0; transform: translateX(20px); }
+#achpop small { display: block; font-size: 0.72em; letter-spacing: 0.3em; color: #ffc040; }
+#achpop b { display: block; }
+#achpop i { font-style: normal; font-size: 0.78em; opacity: 0.85; }
+#achpop.go { animation: achpop 2.5s ease both; }
+@keyframes achpop { 0% { opacity: 0; transform: translateX(20px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(10px); } }
+#scr-ach { background: rgba(14,10,6,0.86); }
