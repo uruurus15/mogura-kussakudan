@@ -1,5 +1,5 @@
 // sim.js — 世界の生成と、掘る・飛ぶ・売るの中身（60Hz 固定・DOM 非依存）
-import { LAMP_T, T, W, H, SURF, K, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, TREASURES, UPS, ITEMS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, depthM, DAY_F, METEOR_PH } from './data.js';
+import { LAMP_T, T, W, H, SURF, K, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, TREASURES, UPS, ITEMS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, depthM, DAY_F, METEOR_PH, PUP_T, PUP_R, PUP_SP, PUP_DIG, PUP_CD } from './data.js';
 export { K };
 
 function rnd(s) { let t = (s.seed += 0x6D2B79F5) | 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -101,7 +101,7 @@ const solid = v => v !== AIR;
 const drillable = v => v === DIRT || v === ORE || v === GAS || v === LAVA || v === TREASURE || v === CORE;
 
 export function newGame(seed = 1) {
-  const s = { book: {}, seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0, lamp: 0 }, prevIn: 0, sold: 0, mile: 0 };
+  const s = { book: {}, seed: seed >>> 0 || 1, f: 0, fx: [], over: null, msg: null, money: 0, earned: 0, rescues: 0, maxDepth: 0, lv: { drill: 0, hull: 0, tank: 0, cargo: 0, engine: 0, rad: 0 }, items: { repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0, lamp: 0, pup: 0 }, prevIn: 0, sold: 0, mile: 0 };
   genWorld(s);
   s.p = { x: 20 * T + 8, y: (SURF - 1) * T + 10, w: 12, h: 12, vx: 0, vy: 0, ground: false, face: 1, drill: null, hull: UPS.hull.val[0], fuel: UPS.tank.val[0], cargo: [], hurt: 0, thrust: false, combo: 0, comboT: 0 };
   return s;
@@ -169,6 +169,8 @@ export function step(s, inp) {
   if (P & K.I5) useItem(s, 'map');
   if (P & K.I6) useItem(s, 'lamp');
   if (s.lampT > 0 && --s.lampT === 0) msg(s, '鉱石ランプが消えた');
+  if (P & K.I7) useItem(s, 'pup');
+  if (s.pupT > 0) pupStep(s);
   if (updateHot(s) && s.hot.day > 0) { msg(s, `夜が明けた。今日の高値は「${ORES[s.hot.i].name}」（売値 ${HOT_MUL}倍）`); fx(s, 'hot', { i: s.hot.i }); }
   if (s.mark && s.g[s.mark.r * W + s.mark.c] !== TREASURE) s.mark = null;
   if (s.quakeT > 0) s.quakeT--;
@@ -478,11 +480,43 @@ function rescue(s, why) {
   fx(s, 'rescue', { why, fee, lost }); snd(s, 'rescue');
 }
 
+// 子分もぐら: PUP_T のあいだ主人公について回り、PUP_R マス以内の空きに面した鉱石へ飛んでいって掘り、荷台に入れる
+function pupTarget(s) {
+  const p = s.p, pc = Math.floor(p.x / T), pr = Math.floor(p.y / T); let best = null, bd = 1e9;
+  for (let r = Math.max(SURF + 1, pr - PUP_R); r <= Math.min(H - 2, pr + PUP_R); r++) for (let c = Math.max(1, pc - PUP_R); c <= Math.min(W - 2, pc + PUP_R); c++) {
+    if (s.g[r * W + c] !== ORE) continue;
+    if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => s.g[(r + dy) * W + c + dx] === AIR)) continue;
+    const d = Math.abs(c - pc) + Math.abs(r - pr); if (d < bd) { bd = d; best = { c, r }; }
+  }
+  return best;
+}
+function pupStep(s) {
+  const p = s.p, q = s.pup; if (!q) { s.pupT = 0; return; }
+  q.t++;
+  if (--s.pupT === 0) { s.pup = null; msg(s, '子分もぐらが帰っていった'); fx(s, 'pupOut', { x: q.x, y: q.y }); return; }
+  const go = (tx, ty, sp) => { const dx = tx - q.x, dy = ty - q.y, d = Math.hypot(dx, dy); if (d <= sp) { q.x = tx; q.y = ty; return true; } q.x += dx / d * sp; q.y += dy / d * sp; return false; };
+  if (q.st === 'follow') {
+    const tx = p.x - (p.face || 1) * 14, ty = p.y - 12; q.x += (tx - q.x) * 0.12; q.y += (ty - q.y) * 0.12;
+    if (q.cd > 0) q.cd--;
+    else if (p.cargo.length < maxCargo(s)) { const tg = pupTarget(s); if (tg) { q.st = 'go'; q.c = tg.c; q.r = tg.r; } else q.cd = 15; }
+  } else if (q.st === 'go') {
+    if (s.g[q.r * W + q.c] !== ORE) { q.st = 'back'; return; }
+    if (go(q.c * T + 8, q.r * T + 8, PUP_SP)) { q.st = 'dig'; q.dt = PUP_DIG; }
+  } else if (q.st === 'dig') {
+    if (s.g[q.r * W + q.c] !== ORE) { q.st = 'back'; return; }
+    if (q.dt % 6 === 0) { fx(s, 'pupDig', { x: q.x, y: q.y }); if (q.dt === PUP_DIG) snd(s, 'thud'); }
+    if (--q.dt <= 0) { const k = s.sub[q.r * W + q.c]; if (p.cargo.length < maxCargo(s)) { breakTile(s, q.c, q.r); q.carry = k; s.pupOre = (s.pupOre || 0) + 1; } q.st = 'back'; }
+  } else if (q.st === 'back') {
+    if (go(p.x - (p.face || 1) * 10, p.y - 10, PUP_SP * 1.3)) { if (q.carry != null) fx(s, 'pupGive', { x: p.x, y: p.y - 8, k: q.carry }); q.carry = null; q.st = 'follow'; q.cd = PUP_CD; }
+  }
+}
+
 // ---------- 道具・店 ----------
 export function useItem(s, id) {
   const p = s.p;
   if (!s.items[id]) { msg(s, `${ITEMS[id].name}を持っていない`); snd(s, 'no'); return false; }
-  if (p.drill && id !== 'tele' && id !== 'map' && id !== 'lamp') return false;
+  if (p.drill && id !== 'tele' && id !== 'map' && id !== 'lamp' && id !== 'pup') return false;
+  if (id === 'pup') { if (s.pupT > 0) { msg(s, '子分もぐらはもう来ている'); snd(s, 'no'); return false; } s.items.pup--; s.pupT = PUP_T; s.pup = { x: p.x - 14, y: p.y - 12, st: 'follow', cd: 20, t: 0 }; s.pups = (s.pups || 0) + 1; msg(s, '子分もぐらが来た！（40秒）'); snd(s, 'pup'); fx(s, 'pupIn', { x: p.x, y: p.y }); return true; }
   if (id === 'lamp') { s.items.lamp--; s.lampT = LAMP_T; msg(s, '鉱石ランプをともした（30秒）'); snd(s, 'rare'); fx(s, 'lamp', { x: p.x, y: p.y }); return true; }
   if (id === 'map') {
     const pc = Math.floor(p.x / T), pr = Math.max(SURF, Math.floor(p.y / T));

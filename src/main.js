@@ -36,7 +36,7 @@ function writeSave() {
 function readSave() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return o && o.v === 1 ? o : null; } catch (e) { return null; } }
 function loadGame(o) {
   const g = newGame(1);
-  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: Object.assign({ repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0, lamp: 0 }, o.items), coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0, mark: o.mark || null, crewHome: o.crewHome || 0 });
+  Object.assign(g, { seed: o.seed, f: o.f, money: o.money, earned: o.earned, rescues: o.rescues, maxDepth: o.maxDepth, sold: o.sold || 0, lv: o.lv, items: Object.assign({ repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0, lamp: 0, pup: 0 }, o.items), coreAt: o.coreAt, book: o.book || {}, caves: o.caves || [], quest: o.quest || null, quests: o.quests || 0, mark: o.mark || null, crewHome: o.crewHome || 0 });
   g.items = Object.assign({ repair: 0, fuel: 0, dyn: 0, tele: 0, map: 0 }, g.items);
   const fresh = g.lost; g.g = unb64(o.g); g.sub = unb64(o.sub);
   if (o.lost) g.lost = o.lost;
@@ -255,7 +255,7 @@ function hud() {
   bar($('hull-bar'), p.hull, maxHull(s), 0.3); $('hull-n').textContent = Math.max(0, Math.round(p.hull));
   $('cargo').textContent = `${p.cargo.length}/${maxCargo(s)}`;
   $('cargo').classList.toggle('full', p.cargo.length >= maxCargo(s));
-  $('items').innerHTML = ITEM_KEYS.map((id, i) => s.items[id] ? `<span title="${ITEMS[id].name}">${i + 1}:${ITEMS[id].name.slice(0, 2)}×${s.items[id]}</span>` : '').join('') + (s.lampT > 0 ? `<span class="lampon">ランプ ${Math.ceil(s.lampT / 60)}秒</span>` : '') + (s.hot ? `<span class="hot" title="今日の高値（売値 ${HOT_MUL}倍）">高値 ${ORES[s.hot.i].name}</span>` : '');
+  $('items').innerHTML = ITEM_KEYS.map((id, i) => s.items[id] ? `<span title="${ITEMS[id].name}">${i + 1}:${ITEMS[id].name.slice(0, 2)}×${s.items[id]}</span>` : '').join('') + (s.lampT > 0 ? `<span class="lampon">ランプ ${Math.ceil(s.lampT / 60)}秒</span>` : '') + (s.pupT > 0 ? `<span class="lampon">子分 ${Math.ceil(s.pupT / 60)}秒</span>` : '') + (s.hot ? `<span class="hot" title="今日の高値（売値 ${HOT_MUL}倍）">高値 ${ORES[s.hot.i].name}</span>` : '');
   const b = mode === 'play' ? buildingHere(s) : null;
   const hint = $('hint');
   if (b) { hint.textContent = `E / Enter で「${b.name}」に入る`; hint.classList.add('on'); } else hint.classList.remove('on');

@@ -1,7 +1,7 @@
 // data.js — 数値・世界の定数
 export const T = 16, W = 40, H = 200, SURF = 5; // SURF: 地面の一番上の行
 export const VW = 480, VH = 270;
-export const K = { L: 1, R: 2, U: 4, D: 8, USE: 16, I1: 32, I2: 64, I3: 128, I4: 256, I5: 512, I6: 1024 };
+export const K = { L: 1, R: 2, U: 4, D: 8, USE: 16, I1: 32, I2: 64, I3: 128, I4: 256, I5: 512, I6: 1024, I7: 2048 };
 
 // マスの種類
 export const AIR = 0, DIRT = 1, ROCK = 2, ORE = 3, GAS = 4, LAVA = 5, CORE = 6, WALL = 7, TREASURE = 8;
@@ -41,9 +41,11 @@ export const ITEMS = {
   dyn:    { name: 'ダイナマイト', desc: 'まわり3×3を吹き飛ばす（岩も）', price: 500, key: '3' },
   tele:   { name: '帰り札', desc: '一瞬で地上へもどる', price: 1100, key: '4' },
   lamp:   { name: '鉱石ランプ', desc: '30秒のあいだ明かりが広がり、まわりの鉱石が光って見える', price: 400, key: '6' },
+  pup:    { name: '子分もぐら', desc: '40秒のあいだ、近くの鉱石を掘って荷台に運んでくれる（荷台に空きがあるあいだ）', price: 650, key: '7' },
   map:    { name: '宝の地図', desc: 'いまの深さから近い、まだ掘っていない宝の場所に印がつく', price: 450, key: '5' },
 };
-export const ITEM_KEYS = ['repair', 'fuel', 'dyn', 'tele', 'map', 'lamp'];
+export const ITEM_KEYS = ['repair', 'fuel', 'dyn', 'tele', 'map', 'lamp', 'pup'];
+export const PUP_T = 60 * 40, PUP_R = 4, PUP_SP = 2.2, PUP_DIG = 26, PUP_CD = 40;
 export const LAMP_T = 60 * 30;
 
 // 地上の建物（列の範囲）

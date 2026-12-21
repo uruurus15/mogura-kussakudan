@@ -4,8 +4,8 @@ import { K } from './data.js';
 const KEYMAP = {
   ArrowLeft: K.L, ArrowRight: K.R, ArrowUp: K.U, ArrowDown: K.D,
   KeyA: K.L, KeyD: K.R, KeyW: K.U, KeyS: K.D, Space: K.U,
-  Digit1: K.I1, Digit2: K.I2, Digit3: K.I3, Digit4: K.I4, Digit5: K.I5, Digit6: K.I6,
-  Numpad1: K.I1, Numpad2: K.I2, Numpad3: K.I3, Numpad4: K.I4, Numpad5: K.I5, Numpad6: K.I6,
+  Digit1: K.I1, Digit2: K.I2, Digit3: K.I3, Digit4: K.I4, Digit5: K.I5, Digit6: K.I6, Digit7: K.I7,
+  Numpad1: K.I1, Numpad2: K.I2, Numpad3: K.I3, Numpad4: K.I4, Numpad5: K.I5, Numpad6: K.I6, Numpad7: K.I7,
 };
 const held = new Set(), tapped = new Set();
 const listeners = [];

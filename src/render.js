@@ -106,6 +106,9 @@ export function createRenderer(canvas) {
       else if (e.t === 'crewFound') { floats.push({ x: e.x, y: e.y - 12, text: `${e.name}を見つけた！`, life: 100, col: '#ffe8a0', big: true }); rings.push({ x: e.x, y: e.y, r: 4, life: 30, col: '#ffe8a0' }); }
       else if (e.t === 'crewHome') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 30, text: `${e.name}が帰った！ +$${e.pay}`, life: 120, col: '#ffe070', big: true }); }
       else if (e.t === 'batDie') { rings.push({ x: e.x, y: e.y, r: 3, life: 20, col: '#ffd070' }); floats.push({ x: e.x, y: e.y - 6, text: '+$' + e.pay, life: 50, col: '#ffe080' }); }
+      else if (e.t === 'pupIn' || e.t === 'pupOut') { addPart(e.x, e.y, 14, '#ffe080', 1.8, 26); rings.push({ x: e.x, y: e.y, r: 4, life: 30, col: '#ffd040' }); }
+      else if (e.t === 'pupDig') addPart(e.x, e.y, 4, '#a07850', 1.4, 18);
+      else if (e.t === 'pupGive') { addPart(e.x, e.y, 8, ORES[e.k] ? ORES[e.k].color : '#fff', 1.4, 22); }
       else if (e.t === 'lamp') rings.push({ x: e.x, y: e.y, r: 6, life: 50, col: '#ffe080' });
       else if (e.t === 'meteor') meteorAnim = { t: 0, tx: e.c * T + 8, ty: e.r * T + 8, x0: (e.c < W / 2 ? 1 : -1) };
       else if (e.t === 'soak') { for (let i = 0; i < 4; i++) parts.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y - 2, vx: 0, vy: -0.5, life: 30, max: 30, col: i % 2 ? '#a8ffb8' : '#ffffff', grav: 0 }); }
@@ -253,6 +256,20 @@ export function createRenderer(canvas) {
       if (!q.fall) { g.fillStyle = 'rgba(255,140,90,0.85)'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; if ((q.t >> 3) % 2) g.fillText('!', Math.round(x + 8), Math.round(y) - 2); }
     }
     if (!opts.noMole) drawMole(s, p, ox, oy);
+    // 子分もぐら: 小さなヘルメットのもぐら。掘るときは前足を動かし、運ぶときは頭の上に鉱石
+    if (s.pup) {
+      const q = s.pup, x = Math.round(q.x - ox), y = Math.round(q.y - oy + (q.st === 'follow' ? Math.sin(q.t * 0.15) * 1.5 : 0)), dig = q.st === 'dig' && (q.t >> 2) % 2;
+      const fade = s.pupT < 120 ? ((s.pupT >> 3) % 2 ? 0.45 : 1) : 1; g.globalAlpha = fade;
+      g.fillStyle = '#6a4a32'; g.beginPath(); g.ellipse(x, y, 5, 4, 0, 0, 7); g.fill();
+      g.fillStyle = '#8a6448'; g.fillRect(x - 3, y - 1, 6, 3);
+      g.fillStyle = '#ff9ab0'; g.fillRect(x + (q.x < p.x ? 4 : -5), y, 2, 2);
+      g.fillStyle = '#ffd040'; g.fillRect(x - 4, y - 5, 8, 2); g.fillRect(x - 3, y - 6, 6, 1);
+      g.fillStyle = '#fff8c0'; g.fillRect(x - 1, y - 6, 2, 1);
+      g.fillStyle = '#e8d8c8'; g.fillRect(x - 5 + (dig ? 1 : 0), y + 3, 2, 1); g.fillRect(x + 3 - (dig ? 1 : 0), y + 3, 2, 1);
+      g.fillStyle = '#000'; g.fillRect(x - 2, y - 2, 1, 1); g.fillRect(x + 1, y - 2, 1, 1);
+      if (q.carry != null) { const col = ORES[q.carry] ? ORES[q.carry].color : '#ffe080'; g.fillStyle = col; g.fillRect(x - 2, y - 11, 4, 4); g.fillStyle = '#fff'; g.fillRect(x - 1, y - 11, 1, 1); }
+      g.globalAlpha = 1;
+    }
     // 弱ったもぐら号: 燃料が少ないと黒いけむりをぽすぽす、装甲が少ないと火花
     if (!opts.noMole && !s.over && playerRow(s) >= SURF) {
       const fr = p.fuel / maxFuel(s), hr = p.hull / maxHull(s);
