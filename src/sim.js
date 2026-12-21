@@ -56,6 +56,7 @@ function genWorld(s) {
   }
   s.caves = caves;
   s.mobs = spawnMobs(s);
+  s.worms = spawnWorms(s);
   // 迷子の仲間: 3つの深さの小部屋（横3・縦2）。床は岩
   const NAMES = ['ポチ', 'モグ吉', 'ツチ子'];
   s.lost = [0.2, 0.45, 0.72].map((k, i) => {
@@ -187,6 +188,7 @@ export function step(s, inp) {
     }
   }
   updateMobs(s);
+  updateWorms(s);
   updateFalls(s);
   if (p.drill) { updateDrill(s); return; }
   // 動く
@@ -420,6 +422,49 @@ function breakTile(s, c, r) {
     // まわりの鐘のマスもまとめて掘り出す
     for (let y = s.coreAt.r - 1; y <= s.coreAt.r; y++) for (let x = s.coreAt.c - 1; x <= s.coreAt.c + 1; x++) s.g[y * W + x] = AIR;
     s.over = 'win'; snd(s, 'win'); fx(s, 'win', {});
+  }
+}
+
+// 大ミミズ: 深さの WORM_AT のあたりに1匹ずつ。土だけを食べて進み（食べた所は穴になる）、岩や鉱石では曲がる。頭にぶつかると少し痛い。
+// ドリルの先で頭をつつくと驚いて引き返す。場所と曲がり方は seed と時刻のハッシュ（rnd は使わない）。セーブはせず読み込むたびに出直す
+export const WORM_AT = [0.22, 0.45, 0.7], WORM_SP = 0.55, WORM_SEG = 9, WORM_NEAR = 380;
+const wh = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + c * 1442695041) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const WDIR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export function spawnWorms(s) {
+  const out = [], top = SURF + 10, bot = H - 30;
+  WORM_AT.forEach((k, i) => {
+    const r = Math.round(top + (bot - top) * k), c = 3 + Math.floor(wh(s.seed, i, 7) * (W - 6));
+    const x = c * T + 8, y = r * T + 8;
+    out.push({ id: i, c, r, x, y, dir: Math.floor(wh(s.seed, i, 11) * 4), segs: Array.from({ length: WORM_SEG }, () => ({ x, y })), t: 0, cd: 0, depth: r - SURF });
+  });
+  return out;
+}
+const wormOk = (s, c, r) => c >= 1 && c < W - 1 && r >= SURF + 6 && r < H - 6 && (s.g[r * W + c] === DIRT || s.g[r * W + c] === AIR);
+function updateWorms(s) {
+  const p = s.p;
+  for (const w of s.worms || []) {
+    if (Math.hypot(p.x - w.x, p.y - w.y) > WORM_NEAR) continue;
+    w.t++; if (w.cd > 0) w.cd--;
+    const tx = w.c * T + 8, ty = w.r * T + 8, dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
+    if (d > WORM_SP) { w.x += dx / d * WORM_SP; w.y += dy / d * WORM_SP; }
+    else {
+      w.x = tx; w.y = ty;
+      // 次のマス: まっすぐを好み、ときどき曲がる。土か空きだけ。来た向きには戻らない（行き止まりなら戻る）
+      const back = w.dir ^ 1, h = wh(s.seed + w.id, w.t, s.f);
+      let order = h < 0.7 ? [w.dir] : [];
+      const turns = [0, 1, 2, 3].filter(k => k !== back && k !== w.dir); if (wh(w.t, w.id, 3) < 0.5) turns.reverse();
+      order = order.concat(turns, [w.dir, back]);
+      for (const k of order) { const nc = w.c + WDIR[k][0], nr = w.r + WDIR[k][1]; if (wormOk(s, nc, nr)) { w.dir = k; w.c = nc; w.r = nr; break; } }
+      const i = w.r * W + w.c;
+      if (s.g[i] === DIRT) { s.g[i] = AIR; s.wormEat = (s.wormEat || 0) + 1; fx(s, 'wormEat', { x: w.c * T + 8, y: w.r * T + 8 }); }
+    }
+    // 体はひとつ前の節を追う
+    let prev = w; for (const g of w.segs) { const ex = prev.x - g.x, ey = prev.y - g.y, dd = Math.hypot(ex, ey); if (dd > 5) { g.x += ex / dd * (dd - 5); g.y += ey / dd * (dd - 5); } prev = g; }
+    // ドリルの先で頭をつつくと引き返す / 頭にぶつかると痛い
+    let ax = p.x + p.face * 9, ay = p.y;
+    if (p.drill) { const dd = p.drill; const ddx = Math.sign(dd.c * T + 8 - dd.x0) || 0, ddy = dd.r * T > dd.y0 ? 1 : 0; if (ddy) { ax = p.x; ay = p.y + 10; } else if (ddx) ax = p.x + ddx * 9; }
+    if (w.cd === 0 && Math.hypot(ax - w.x, ay - w.y) < 10 && p.drill) { w.cd = 120; w.dir ^= 1; const nc = w.c + WDIR[w.dir][0], nr = w.r + WDIR[w.dir][1]; if (wormOk(s, nc, nr)) { w.c = nc; w.r = nr; } s.wormPoke = (s.wormPoke || 0) + 1; fx(s, 'wormPoke', { x: w.x, y: w.y }); snd(s, 'creak'); }
+    else if (w.cd === 0 && Math.hypot(p.x - w.x, p.y - w.y) < 11 && p.hurt === 0) { hurt(s, 5 + Math.round(w.depth / 50), '大ミミズ'); w.cd = 120; }
   }
 }
 

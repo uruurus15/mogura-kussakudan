@@ -106,6 +106,8 @@ export function createRenderer(canvas) {
       else if (e.t === 'crewFound') { floats.push({ x: e.x, y: e.y - 12, text: `${e.name}を見つけた！`, life: 100, col: '#ffe8a0', big: true }); rings.push({ x: e.x, y: e.y, r: 4, life: 30, col: '#ffe8a0' }); }
       else if (e.t === 'crewHome') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 30, text: `${e.name}が帰った！ +$${e.pay}`, life: 120, col: '#ffe070', big: true }); }
       else if (e.t === 'batDie') { rings.push({ x: e.x, y: e.y, r: 3, life: 20, col: '#ffd070' }); floats.push({ x: e.x, y: e.y - 6, text: '+$' + e.pay, life: 50, col: '#ffe080' }); }
+      else if (e.t === 'wormEat') addPart(e.x, e.y, 5, '#8a6440', 1.2, 22);
+      else if (e.t === 'wormPoke') addPart(e.x, e.y, 8, '#e8a8a8', 1.8, 20);
       else if (e.t === 'pupIn' || e.t === 'pupOut') { addPart(e.x, e.y, 14, '#ffe080', 1.8, 26); rings.push({ x: e.x, y: e.y, r: 4, life: 30, col: '#ffd040' }); }
       else if (e.t === 'pupDig') addPart(e.x, e.y, 4, '#a07850', 1.4, 18);
       else if (e.t === 'pupGive') { addPart(e.x, e.y, 8, ORES[e.k] ? ORES[e.k].color : '#fff', 1.4, 22); }
@@ -239,6 +241,17 @@ export function createRenderer(canvas) {
       else { g.fillRect(x - 6, y, 4, 2); g.fillRect(x + 2, y, 4, 2); g.fillRect(x - 7, y + 2, 2, 1); g.fillRect(x + 5, y + 2, 2, 1); }
       g.fillRect(x - 2, y - 3, 1, 1); g.fillRect(x + 1, y - 3, 1, 1);
       g.fillStyle = angry ? '#ff5040' : '#ffd070'; g.fillRect(x - 1, y - 1, 1, 1); g.fillRect(x + 1, y - 1, 1, 1);
+    }
+    // 大ミミズ: 桃色の節がつながった体。頭は少し大きく、口のまわりが暗い
+    for (const w of s.worms || []) {
+      const hx = w.x - ox, hy = w.y - oy; if (hx < -80 || hx > VW + 80 || hy < -80 || hy > VH + 80) continue;
+      for (let i = w.segs.length - 1; i >= 0; i--) { const q = w.segs[i], x = Math.round(q.x - ox), y = Math.round(q.y - oy), rr = 4.2 - i * 0.22; g.fillStyle = i % 2 ? '#c87a80' : '#d88a90'; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); if (i === 2) { g.fillStyle = '#e8a8a8'; g.beginPath(); g.arc(x, y, rr + 0.6, 0, 7); g.fill(); } }
+      const x = Math.round(hx), y = Math.round(hy), poke = w.cd > 90;
+      g.fillStyle = '#e09098'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
+      const fdx = WDIRS[w.dir][0], fdy = WDIRS[w.dir][1];
+      g.fillStyle = '#5a2a30'; g.beginPath(); g.arc(x + fdx * 3, y + fdy * 3, poke ? 1.2 : 2, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.fillRect(x + fdx * 1 - fdy * 2 - 0.5, y + fdy * 1 - fdx * 2 - 1.5, 1, 1);
+      if (poke) { g.fillStyle = '#ffe0a0'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.fillText('!', x, y - 7); }
     }
     // 地震のあいだは画面が小さく揺れつづけ、天井から砂がこぼれる
     if (s.quakeT > 0) { cam.shake = Math.max(cam.shake || 0, s.quakeT > 100 ? 4 : 2); if (s.f % 4 === 0) addPart(p.x + (Math.random() - 0.5) * VW * 0.8, p.y - VH * 0.45 + Math.random() * VH * 0.5, 1, '#8a8478', 0.3, 40, 0.1); }
@@ -620,6 +633,7 @@ export function createRenderer(canvas) {
       const gl = g.createRadialGradient(x, y - 2, 1, x, y - 2, 18); gl.addColorStop(0, 'rgba(255,230,150,0.3)'); gl.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = gl; g.fillRect(x - 18, y - 20, 36, 36);
     }
   }
+  const WDIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   function drawMole(s, p, ox, oy) {
     const x = Math.round(p.x - ox), y = Math.round(p.y - oy), f = s.f;
     if (p.zen > 0) { // 全開: まわりが橙に燃えるように光る（終わりぎわは点滅）

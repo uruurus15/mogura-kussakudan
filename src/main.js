@@ -1,7 +1,7 @@
 // main.js — 画面・操作・ループ・店・保存
 import { villageLv, VILLAGE_MSG, TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { ACH, loadAch, saveAch, checkAch } from './ach.js';
-import { ZEN_MAX, spawnMobs, newQuest, questHave, deliverQuest, itemValue, updateHot, HOT_MUL, depotSell, depotAt, carveDepot, springAt, carveSpring, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { ZEN_MAX, spawnMobs, spawnWorms, newQuest, questHave, deliverQuest, itemValue, updateHot, HOT_MUL, depotSell, depotAt, carveDepot, springAt, carveSpring, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
 import * as audio from './audio.js';
@@ -60,6 +60,7 @@ function loadGame(o) {
   Object.assign(g.p, o.p, { vx: 0, vy: 0, drill: null, hurt: 0, combo: 0, comboT: 0, zen: 0 });
   g.mile = Math.floor((o.maxDepth || 0) / 50);
   g.mobs = spawnMobs(g);
+  g.worms = spawnWorms(g);
   return g;
 }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ } }
