@@ -159,6 +159,7 @@ export function step(s, inp) {
   const p = s.p;
   if (p.hurt > 0) p.hurt--;
   if (!p.drill && p.comboT > 0 && --p.comboT <= 0) p.combo = 0;
+  if (p.zen > 0 && --p.zen === 0) fx(s, 'zenEnd', {});
   const eng = UPS.engine.val[s.lv.engine];
   // 道具
   if (P & K.I1) useItem(s, 'repair');
@@ -273,7 +274,7 @@ function sideDrill(s, mx, hover = false) {
 function startDrill(s, c, r) {
   const v = tileAt(s, c, r), p = s.p;
   if (v === CORE && s.lv.drill < CORE_DRILL) { msg(s, `眠り鐘はかたい。ドリルを Lv${CORE_DRILL + 1} 以上にしよう`); snd(s, 'clank'); return; }
-  const dur = Math.max(5, Math.round(hardness(r) * (v === CORE ? 4 : 1) / UPS.drill.val[s.lv.drill] / (1 + 0.08 * p.combo)));
+  const dur = Math.max(p.zen > 0 && v !== CORE ? 3 : 5, Math.round(hardness(r) * (v === CORE ? 4 : 1) / UPS.drill.val[s.lv.drill] / (1 + 0.08 * p.combo) * (p.zen > 0 && v !== CORE ? ZEN_K : 1)));
   p.drill = { c, r, t: 0, dur, x0: p.x, y0: p.y, x1: c * T + 8, y1: r * T + T - p.h / 2 - 0.01 };
   p.vx = p.vy = 0;
   snd(s, 'drill');
@@ -281,7 +282,7 @@ function startDrill(s, c, r) {
 function updateDrill(s) {
   const p = s.p, d = p.drill;
   d.t++;
-  p.fuel = Math.max(0, p.fuel - 0.004);
+  if (!(p.zen > 0)) p.fuel = Math.max(0, p.fuel - 0.004);
   const k = Math.min(1, d.t / d.dur);
   p.x = d.x0 + (d.x1 - d.x0) * k; p.y = d.y0 + (d.y1 - d.y0) * k;
   if (d.t % 6 === 0) fx(s, 'dust', { c: d.c, r: d.r, x: p.x, y: p.y });
@@ -292,8 +293,26 @@ function updateDrill(s) {
     p.y = d.r * T + T - p.h / 2 - 0.01;
     p.ground = true;
     p.combo = Math.min(6, p.combo + 1); p.comboT = 26;
+    const v0 = tileAt(s, d.c, d.r), horiz = d.c !== Math.floor(d.x0 / T);
     breakTile(s, d.c, d.r);
+    zenAfter(s, d.c, d.r, v0, horiz);
   }
+}
+// ドリル全開: 土か鉱石を ZEN_MAX マス掘るとたまり、ZEN_T のあいだ 掘る時間 ×ZEN_K・掘っても燃料が減らない・掘った向きと直角のとなり2マス（土と鉱石だけ）もいっしょに掘る
+export const ZEN_MAX = 45, ZEN_T = 60 * 6, ZEN_K = 0.35;
+function zenAfter(s, c, r, v0, horiz) {
+  const p = s.p;
+  if (p.zen > 0) {
+    for (const [dc, dr] of horiz ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]) {
+      const nc = c + dc, nr = r + dr, v = tileAt(s, nc, nr);
+      if (nr < SURF || nc <= 0 || nc >= W - 1 || (v !== DIRT && v !== ORE)) continue;
+      s.zenDug = (s.zenDug || 0) + 1; breakTile(s, nc, nr);
+    }
+    return;
+  }
+  if (v0 !== DIRT && v0 !== ORE) return;
+  p.heat = (p.heat || 0) + 1;
+  if (p.heat >= ZEN_MAX) { p.heat = 0; p.zen = ZEN_T; s.zens = (s.zens || 0) + 1; fx(s, 'zen', { x: p.x, y: p.y }); snd(s, 'zen'); }
 }
 // 落石: 下を掘られた岩は、ときどき（ハッシュで約半分）ぐらぐらしてから落ちる。落ちた岩は地面で砕ける（穴をふさがない）
 export const FALL_SHAKE = 50, FALL_P = 0.5;

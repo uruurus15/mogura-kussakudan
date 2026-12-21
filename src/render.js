@@ -85,6 +85,7 @@ export function createRenderer(canvas) {
 
   function events(s) {
     for (const e of s.fx) {
+      if (e.t === 'dust' && s.p.zen > 0) addPart(e.x + (Math.random() - 0.5) * 6, e.y + (Math.random() - 0.5) * 6, 3, Math.random() < 0.5 ? '#ffd060' : '#ff8030', 2.6, 16, 0.1);
       if (e.t === 'dust') { const col = rgb(dirtRGB(e.r), 1.1); addPart(e.c * T + 8 + (Math.random() - 0.5) * 8, e.r * T + 4 + Math.random() * 8, 2 + (s.p.combo >> 1), col, 1.2 + s.p.combo * 0.2, 20); if (s.p.combo >= 2) addPart((e.x + e.c * T + 8) / 2, (e.y + e.r * T + 8) / 2, s.p.combo - 1, '#ffe080', 2.2, 12, 0.05); }
       else if (e.t === 'break') {
         const col = e.v === ROCK ? '#9a98a0' : e.v === ORE ? ORES[e.k].color : e.v === LAVA ? '#ff8030' : rgb(dirtRGB(e.r), 1.1);
@@ -111,6 +112,8 @@ export function createRenderer(canvas) {
       else if (e.t === 'mark') rings.push({ x: e.x, y: e.y, r: 4, life: 40, col: '#ff6040' });
       else if (e.t === 'cave') { flash = 8; floats.push({ x: e.x, y: e.y - 10, text: `洞窟発見！ +$${e.bonus}`, life: 110, col: '#a0e8ff', big: true }); rings.push({ x: e.x, y: e.y, r: 6, life: 30, col: '#a0e8ff' }); }
       else if (e.t === 'vein') { cam.shake = Math.max(cam.shake, 4); flash = 6; for (const [vc, vr] of e.tiles) { rings.push({ x: vc * T + 8, y: vr * T + 8, r: 2, life: 22, col: e.col }); addPart(vc * T + 8, vr * T + 8, 6, e.col, 2, 30, 0.03); } floats.push({ x: e.x, y: e.y - 28, text: `${e.name}の鉱脈！ ×${e.n}`, life: 100, col: e.col, big: true }); }
+      else if (e.t === 'zen') { cam.shake = Math.max(cam.shake, 6); flash = 8; floats.push({ x: e.x, y: e.y - 30, text: 'ドリル全開！', life: 110, col: '#ffb040', big: true }); rings.push({ x: e.x, y: e.y, r: 4, life: 30, col: '#ffb040' }); rings.push({ x: e.x, y: e.y, r: 10, life: 24, col: '#fff0b0' }); addPart(e.x, e.y, 24, '#ffc050', 3, 34, 0.05); }
+      else if (e.t === 'zenEnd') floats.push({ x: s.p.x, y: s.p.y - 18, text: '全開おわり', life: 50, col: '#d8c8b0' });
       else if (e.t === 'oreChain') { floats.push({ x: e.x + 46, y: e.y + 2, text: e.n + '連掘 +' + e.pct + '%', life: 60, col: e.n >= 9 ? '#ff9a50' : e.n >= 6 ? '#ffd060' : '#c8f0a0', big: e.n >= 6 }); if (e.n % 5 === 0) rings.push({ x: e.x, y: e.y + 10, r: 4, life: 26, col: '#ffe080' }); }
       else if (e.t === 'first') { floats.push({ x: e.x, y: e.y - 22, text: `初発見！ ${e.name}`, life: 90, col: '#9ff0ff', big: true }); rings.push({ x: e.x, y: e.y + 8, r: 4, life: 26, col: '#9ff0ff' }); }
       else if (e.t === 'bookDone') { flash = 14; floats.push({ x: s.p.x, y: s.p.y - 34, text: '図鑑そろった！', life: 140, col: '#ffe070', big: true }); }
@@ -602,6 +605,11 @@ export function createRenderer(canvas) {
   }
   function drawMole(s, p, ox, oy) {
     const x = Math.round(p.x - ox), y = Math.round(p.y - oy), f = s.f;
+    if (p.zen > 0) { // 全開: まわりが橙に燃えるように光る（終わりぎわは点滅）
+      const blink = p.zen < 90 && (f >> 3) & 1, k = blink ? 0.12 : 0.32 + 0.06 * Math.sin(f * 0.4);
+      const gl = g.createRadialGradient(x, y, 2, x, y, 22); gl.addColorStop(0, 'rgba(255,170,60,' + k.toFixed(3) + ')'); gl.addColorStop(1, 'rgba(255,120,40,0)');
+      g.fillStyle = gl; g.fillRect(x - 22, y - 22, 44, 44);
+    }
     const face = p.face;
     const d = p.drill;
     let dx = face, dy = 0;
