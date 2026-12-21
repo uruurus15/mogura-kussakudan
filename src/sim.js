@@ -76,9 +76,15 @@ function genWorld(s) {
   s.coreAt = { c: cc, r: cr };
   // 晶洞: 深さ25m より下の岩のうち GEODE_P が中に結晶を抱えている（sub=1。ハッシュで決める。rnd は使わない）
   for (let r = SURF + 25; r < cr - 4; r++) for (let c = 1; c < W - 1; c++) if (g[r * W + c] === ROCK && geodeHash(s.seed, c, r) < GEODE_P) sub[r * W + c] = 1;
+  // 油だまり: 深さ12m より下の土の OIL_P が油を含む（sub=OIL_K）。となりの土にも広がって2〜3マスの溜まりに。ハッシュで決める
+  for (let r = SURF + 12; r < cr - 4; r++) for (let c = 1; c < W - 1; c++) if (g[r * W + c] === DIRT && sub[r * W + c] === 0 && geodeHash(s.seed + 7, c, r) < OIL_P) {
+    sub[r * W + c] = OIL_K;
+    for (const [dc, dr] of [[1, 0], [0, 1], [-1, 0]]) if (g[(r + dr) * W + c + dc] === DIRT && geodeHash(s.seed + 11, c + dc, r + dr) < 0.55) sub[(r + dr) * W + c + dc] = OIL_K;
+  }
   s.g = g; s.sub = sub;
 }
 export const GEODE_P = 0.06;
+export const OIL_P = 0.006, OIL_K = 7, OIL_FUEL = 0.6; // 油だまり: 掘ると燃料 +OIL_FUEL L（満タンまで）
 function geodeHash(seed, c, r) { return (Math.imul((c * 2654435761) ^ (r * 40503) ^ (seed * 97), 2246822519) >>> 0) / 4294967296; }
 // 晶洞の宝石の値: 深さ m で 150 + m×4（40m で 310、150m で 750）
 export const geodeValue = depth => Math.round(150 + depth * 4);
@@ -388,6 +394,7 @@ function breakTile(s, c, r) {
   loosen(s, c, r - 1);
   fx(s, 'break', { c, r, v, k });
   const p = s.p;
+  if (v === DIRT && k === OIL_K) { const add = Math.min(OIL_FUEL, maxFuel(s) - p.fuel); s.sub[i] = 0; if (add > 0.01) p.fuel += add; s.oilGot = (s.oilGot || 0) + 1; fx(s, 'oil', { x: c * T + 8, y: r * T + 8, add: Math.round(Math.max(0, add) * 10) / 10 }); snd(s, 'fuelup'); }
   if (v === ORE || v === TREASURE) {
     const item = v === ORE ? { kind: 'ore', i: k, name: ORES[k].name, value: ORES[k].value } : { kind: 'treasure', name: TREASURES[k].name, value: TREASURES[k].value };
     const key = (v === ORE ? 'o' : 't') + k;

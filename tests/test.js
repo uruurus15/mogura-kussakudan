@@ -30,4 +30,5 @@ await import('./orechain.mjs'); // 連掘
 await import('./zen.mjs'); // ドリル全開
 await import('./pup.mjs'); // 子分もぐら
 await import('./worm.mjs'); // 大ミミズ
+await import('./oil.mjs'); // 油だまり
 await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）

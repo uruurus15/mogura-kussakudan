@@ -42,6 +42,12 @@ export function createRenderer(canvas) {
       for (let i = 0; i < 10; i++) { c.fillStyle = rgb(base, rnd(i) < 0.5 ? 0.86 : 1.12); c.fillRect(Math.floor(rnd(i + 20) * 15), Math.floor(rnd(i + 40) * 15), 1 + (rnd(i + 60) < 0.3 ? 1 : 0), 1); }
       c.fillStyle = rgb(base, 0.8); c.fillRect(0, 15, T, 1);
       if (v === GAS) { c.fillStyle = 'rgba(150,200,110,0.22)'; c.fillRect(0, 0, T, T); for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(190,230,150,0.45)'; c.fillRect(3 + Math.floor(rnd(i + 80) * 9), 3 + Math.floor(rnd(i + 90) * 9), 2, 2); } }
+      if (v === DIRT && k === 7) { // 油だまり: 黒くつややかな溜まりに虹色の照り
+        c.fillStyle = 'rgba(20,14,10,0.85)'; c.beginPath(); c.ellipse(8, 9, 6 + rnd(130) * 1.5, 4.5, rnd(131) - 0.5, 0, 7); c.fill();
+        c.fillStyle = 'rgba(10,6,4,0.9)'; c.beginPath(); c.arc(4 + rnd(132) * 3, 5 + rnd(133) * 2, 2, 0, 7); c.fill();
+        c.fillStyle = 'rgba(120,90,200,0.45)'; c.fillRect(5, 7, 4, 1); c.fillStyle = 'rgba(80,190,170,0.45)'; c.fillRect(7, 8, 4, 1); c.fillStyle = 'rgba(230,180,90,0.4)'; c.fillRect(9, 9, 3, 1);
+        c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(6, 6, 2, 1);
+      }
       if (v === ORE) {
         const o = ORES[k];
         const col = o.color;
@@ -90,7 +96,8 @@ export function createRenderer(canvas) {
       else if (e.t === 'break') {
         const col = e.v === ROCK ? '#9a98a0' : e.v === ORE ? ORES[e.k].color : e.v === LAVA ? '#ff8030' : rgb(dirtRGB(e.r), 1.1);
         addPart(e.c * T + 8, e.r * T + 8, 8, col, 1.8, 28);
-      } else if (e.t === 'got') floats.push({ x: e.x, y: e.y, text: `${e.name} $${e.value}`, life: 70, col: e.treasure ? '#ffe080' : '#e8f4ff' });
+      } else if (e.t === 'oil') { floats.push({ x: e.x, y: e.y - 6, text: e.add > 0 ? `燃料 +${e.add}L` : '油（燃料は満タン）', life: 60, col: '#ffcf70' }); for (let i = 0; i < 14; i++) parts.push({ x: e.x + (Math.random() - 0.5) * 8, y: e.y, vx: (Math.random() - 0.5) * 2.2, vy: -1.2 - Math.random() * 2.2, life: 34, max: 34, col: i % 3 ? '#1a120c' : '#6a4ac8', grav: 0.14 }); }
+      else if (e.t === 'got') floats.push({ x: e.x, y: e.y, text: `${e.name} $${e.value}`, life: 70, col: e.treasure ? '#ffe080' : '#e8f4ff' });
       else if (e.t === 'quakeOre') for (const [c, r] of e.tiles) { addPart(c * T + 8, r * T + 8, 8, e.col, 1.4, 34, 0); addPart(c * T + 8, r * T + 8, 4, '#ffffff', 1, 24, 0); }
       else if (e.t === 'geode') { addPart(e.c * T + 8, e.r * T + 8, 14, '#b080f0', 2, 34, 0.06); addPart(e.c * T + 8, e.r * T + 8, 10, '#70e0f0', 1.6, 30, 0.06); }
       else if (e.t === 'quake') cam.shake = Math.max(cam.shake || 0, 6);
