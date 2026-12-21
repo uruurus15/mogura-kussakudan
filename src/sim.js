@@ -73,8 +73,14 @@ function genWorld(s) {
   for (let c = cc - 5; c <= cc + 5; c++) set(c, cr + 1, ROCK);
   for (let r = cr - 1; r <= cr; r++) for (let c = cc - 1; c <= cc + 1; c++) set(c, r, CORE);
   s.coreAt = { c: cc, r: cr };
+  // 晶洞: 深さ25m より下の岩のうち GEODE_P が中に結晶を抱えている（sub=1。ハッシュで決める。rnd は使わない）
+  for (let r = SURF + 25; r < cr - 4; r++) for (let c = 1; c < W - 1; c++) if (g[r * W + c] === ROCK && geodeHash(s.seed, c, r) < GEODE_P) sub[r * W + c] = 1;
   s.g = g; s.sub = sub;
 }
+export const GEODE_P = 0.06;
+function geodeHash(seed, c, r) { return (Math.imul((c * 2654435761) ^ (r * 40503) ^ (seed * 97), 2246822519) >>> 0) / 4294967296; }
+// 晶洞の宝石の値: 深さ m で 150 + m×4（40m で 310、150m で 750）
+export const geodeValue = depth => Math.round(150 + depth * 4);
 // 地下の休み処: 深さの58%あたりの横7・縦3の小部屋（場所は種から決める。rnd は使わない）
 export const DEPOT_MUL = 2, DEPOT_SELL = 0.7;
 export function depotAt(seed) { const h = Math.imul((seed >>> 0) ^ 0x9e3779b9, 2654435761) >>> 0; return { c0: 3 + h % (W - 13), r: SURF + Math.floor((H - SURF - 12) * 0.58) + (h >>> 8) % 5 }; }
@@ -290,7 +296,7 @@ function updateDrill(s) {
 // 落石: 下を掘られた岩は、ときどき（ハッシュで約半分）ぐらぐらしてから落ちる。落ちた岩は地面で砕ける（穴をふさがない）
 export const FALL_SHAKE = 50, FALL_P = 0.5;
 function loosen(s, c, r, force = false) {
-  if (r <= SURF + 2 || tileAt(s, c, r) !== ROCK || tileAt(s, c, r + 1) !== AIR) return false;
+  if (r <= SURF + 2 || tileAt(s, c, r) !== ROCK || tileAt(s, c, r + 1) !== AIR || s.sub[r * W + c] === 1) return false; // 晶洞は落ちない
   if ((s.falls || []).some(q => q.c === c && q.r === r)) return false;
   const h = Math.imul((c * 73856093) ^ (r * 19349663) ^ (s.seed | 0), 2654435761) >>> 0;
   if (!force && h / 4294967296 >= FALL_P) return false;
@@ -468,6 +474,11 @@ export function useItem(s, id) {
       const v = tileAt(s, c, r);
       if (v === CORE || v === AIR || v === WALL) continue;
       if (v === ORE || v === TREASURE) { breakTile(s, c, r); continue; }
+      if (v === ROCK && s.sub[r * W + c] === 1) { // 晶洞: 割ると宝石
+        s.sub[r * W + c] = 0; const item = { kind: 'gem', name: '晶洞の宝石', value: geodeValue(r - SURF) };
+        if (p.cargo.length < maxCargo(s)) { p.cargo.push(item); s.geodes = (s.geodes || 0) + 1; snd(s, 'treasure'); fx(s, 'got', { x: c * T + 8, y: r * T, name: item.name, value: item.value, treasure: true }); fx(s, 'geode', { c, r }); }
+        else { msg(s, '荷台がいっぱいで 晶洞の宝石 を積めなかった'); snd(s, 'no'); }
+      }
       s.g[r * W + c] = AIR; fx(s, 'break', { c, r, v, k: 0 });
     }
     hurt(s, 5, 'ダイナマイト'); fx(s, 'boom', { x: p.x, y: p.y, big: true }); snd(s, 'boom');

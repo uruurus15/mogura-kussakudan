@@ -91,6 +91,7 @@ export function createRenderer(canvas) {
         addPart(e.c * T + 8, e.r * T + 8, 8, col, 1.8, 28);
       } else if (e.t === 'got') floats.push({ x: e.x, y: e.y, text: `${e.name} $${e.value}`, life: 70, col: e.treasure ? '#ffe080' : '#e8f4ff' });
       else if (e.t === 'quakeOre') for (const [c, r] of e.tiles) { addPart(c * T + 8, r * T + 8, 8, e.col, 1.4, 34, 0); addPart(c * T + 8, r * T + 8, 4, '#ffffff', 1, 24, 0); }
+      else if (e.t === 'geode') { addPart(e.c * T + 8, e.r * T + 8, 14, '#b080f0', 2, 34, 0.06); addPart(e.c * T + 8, e.r * T + 8, 10, '#70e0f0', 1.6, 30, 0.06); }
       else if (e.t === 'quake') cam.shake = Math.max(cam.shake || 0, 6);
       else if (e.t === 'grit') addPart(e.x + (Math.random() - 0.5) * 12, e.y, 2, '#8a8478', 0.4, 24, 0.12);
       else if (e.t === 'loose') { cam.shake = Math.max(cam.shake || 0, 2); addPart(e.c * T + 8, e.r * T + T, 5, '#8a8478', 0.6, 26, 0.12); }
@@ -156,6 +157,13 @@ export function createRenderer(canvas) {
           const h2 = hash(c + 9, r + 4);
           if (h2 < 0.5) { g.strokeStyle = 'rgba(230,215,180,0.55)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 14; i++) { const a = i * 0.55, rr = 1 + i * 0.32; const px = x + 8 + Math.cos(a) * rr, py = y + 8 + Math.sin(a) * rr; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
           else { g.fillStyle = 'rgba(235,225,200,0.55)'; g.fillRect(x + 3, y + 7, 10, 2); g.fillRect(x + 2, y + 6, 2, 4); g.fillRect(x + 12, y + 6, 2, 4); }
+        }
+        if (v === ROCK && s.sub[r * W + c] === 1) { // 晶洞: 岩の割れ目からのぞく紫と水色の結晶、ときどきまたたく
+          g.fillStyle = 'rgba(30,20,40,0.55)'; g.fillRect(x + 4, y + 5, 8, 7);
+          g.fillStyle = '#b080f0'; g.fillRect(x + 5, y + 7, 2, 4); g.fillRect(x + 9, y + 6, 2, 5);
+          g.fillStyle = '#70e0f0'; g.fillRect(x + 7, y + 8, 2, 3);
+          g.fillStyle = '#e8d8ff'; g.fillRect(x + 5, y + 7, 1, 1); g.fillRect(x + 9, y + 6, 1, 1);
+          const ph = (f + Math.floor(hash(c, r) * 200)) % 100; if (ph < 8) { g.fillStyle = 'rgba(255,255,255,' + (1 - Math.abs(ph - 4) / 4).toFixed(2) + ')'; g.fillRect(x + 8, y + 3, 1, 5); g.fillRect(x + 6, y + 5, 5, 1); }
         }
         if ((v === ORE && s.sub[r * W + c] >= 2) || v === TREASURE) { const ph = (f + Math.floor(hash(r, c) * 240)) % 120; if (ph < 10) { const k = ph < 5 ? ph : 10 - ph, sx2 = x + 3 + Math.floor(hash(c + 1, r) * 10), sy2 = y + 3 + Math.floor(hash(c, r + 1) * 10); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(sx2 - k, sy2, k * 2 + 1, 1); g.fillRect(sx2, sy2 - k, 1, k * 2 + 1); } }
       }
