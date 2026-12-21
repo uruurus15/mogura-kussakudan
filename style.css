@@ -86,3 +86,11 @@ h2 { margin: 0 0 0.2em; font-weight: normal; font-size: 2em; color: #ffe9b0; let
 
 .lampon { color: #ffe080; text-shadow: 0 0 6px rgba(255,224,128,0.7); }
 .hot { display: inline-block; padding: 0 4px; border-radius: 3px; background: #c8483a; color: #fff6e0; font-size: 0.85em; font-weight: bold; margin-left: 4px; }
+
+/* あそびかた: 見出しつきの短い箇条を2列に */
+.hgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em 1.6em; max-width: 94%; text-align: left; font-size: 0.9em; line-height: 1.5; }
+.hgrid h4 { margin: 0 0 0.15em; font-size: 1.05em; color: #ffd890; letter-spacing: 0.06em; border-bottom: 1px solid rgba(255,216,144,0.25); }
+.hgrid ul { margin: 0; padding-left: 1.1em; }
+.hgrid li { margin: 0.12em 0; }
+.hgrid .lead { grid-column: 1 / -1; margin: 0; }
+.hgrid { font-size: 1.08em; }
