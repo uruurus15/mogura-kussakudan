@@ -123,6 +123,7 @@ export function updateHot(s) {
   s.hot = { day: d, i: reach[h % reach.length] };
   return true;
 }
+export const ORE_GAP = 150, ORE_STEP = 0.04, ORE_MAX = 6;
 export const itemValue = (s, o) => o.kind === 'ore' && s.hot && o.i === s.hot.i ? Math.round(o.value * HOT_MUL) : o.value;
 export const cargoValue = s => Math.round(s.p.cargo.reduce((a, o) => a + itemValue(s, o), 0) * crewMul(s));
 export function playerRow(s) { return Math.floor(s.p.y / T); }
@@ -372,6 +373,11 @@ function breakTile(s, c, r) {
       const n = Object.keys(s.book).length;
       fx(s, 'first', { x: c * T + 8, y: r * T, name: item.name, n, all: BOOK_SIZE });
       if (n === BOOK_SIZE) { s.money += BOOK_BONUS; s.earned += BOOK_BONUS; fx(s, 'bookDone', { bonus: BOOK_BONUS }); snd(s, 'mile'); }
+    }
+    if (v === ORE && p.cargo.length < maxCargo(s)) { // 連掘: ORE_GAP フレームのうちに続けて鉱石を掘ると、1つごとに +ORE_STEP（最大 ORE_MAX 段）
+      s.oreChain = s.f - (s.oreChainF ?? -1e9) <= ORE_GAP ? (s.oreChain || 0) + 1 : 1; s.oreChainF = s.f; s.bestOreChain = Math.max(s.bestOreChain || 0, s.oreChain);
+      const k2 = Math.min(s.oreChain - 1, ORE_MAX);
+      if (k2 > 0) { item.value = Math.round(item.value * (1 + ORE_STEP * k2)); if (s.oreChain >= 3) fx(s, 'oreChain', { x: c * T + 8, y: r * T - 10, n: s.oreChain, pct: Math.round(ORE_STEP * k2 * 100) }); }
     }
     if (p.cargo.length < maxCargo(s)) { p.cargo.push(item); snd(s, v === ORE ? 'ore' : 'treasure'); fx(s, 'got', { x: c * T + 8, y: r * T, name: item.name, value: item.value, treasure: v === TREASURE }); if (v === TREASURE || k >= 4) { snd(s, 'rare'); fx(s, 'rare', { x: c * T + 8, y: r * T + 8, col: v === ORE ? ORES[k].color : '#ffe080' }); } }
     else { msg(s, `荷台がいっぱいで ${item.name} を積めなかった`); snd(s, 'no'); }

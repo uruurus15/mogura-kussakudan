@@ -111,6 +111,7 @@ export function createRenderer(canvas) {
       else if (e.t === 'mark') rings.push({ x: e.x, y: e.y, r: 4, life: 40, col: '#ff6040' });
       else if (e.t === 'cave') { flash = 8; floats.push({ x: e.x, y: e.y - 10, text: `洞窟発見！ +$${e.bonus}`, life: 110, col: '#a0e8ff', big: true }); rings.push({ x: e.x, y: e.y, r: 6, life: 30, col: '#a0e8ff' }); }
       else if (e.t === 'vein') { cam.shake = Math.max(cam.shake, 4); flash = 6; for (const [vc, vr] of e.tiles) { rings.push({ x: vc * T + 8, y: vr * T + 8, r: 2, life: 22, col: e.col }); addPart(vc * T + 8, vr * T + 8, 6, e.col, 2, 30, 0.03); } floats.push({ x: e.x, y: e.y - 28, text: `${e.name}の鉱脈！ ×${e.n}`, life: 100, col: e.col, big: true }); }
+      else if (e.t === 'oreChain') { floats.push({ x: e.x + 46, y: e.y + 2, text: e.n + '連掘 +' + e.pct + '%', life: 60, col: e.n >= 9 ? '#ff9a50' : e.n >= 6 ? '#ffd060' : '#c8f0a0', big: e.n >= 6 }); if (e.n % 5 === 0) rings.push({ x: e.x, y: e.y + 10, r: 4, life: 26, col: '#ffe080' }); }
       else if (e.t === 'first') { floats.push({ x: e.x, y: e.y - 22, text: `初発見！ ${e.name}`, life: 90, col: '#9ff0ff', big: true }); rings.push({ x: e.x, y: e.y + 8, r: 4, life: 26, col: '#9ff0ff' }); }
       else if (e.t === 'bookDone') { flash = 14; floats.push({ x: s.p.x, y: s.p.y - 34, text: '図鑑そろった！', life: 140, col: '#ffe070', big: true }); }
       else if (e.t === 'dive') { dive = { ...e, life: 300 }; }

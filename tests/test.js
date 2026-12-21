@@ -26,4 +26,5 @@ console.log(bad ? bad + ' NG' : 'all OK');
 await import('./falls.mjs'); // 落石
 await import('./geode.mjs'); // 晶洞
 await import('./dive.mjs'); // ひと潜りの記録
+await import('./orechain.mjs'); // 連掘
 await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）
