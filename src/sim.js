@@ -163,6 +163,8 @@ export function step(s, inp) {
   if (s.lampT > 0 && --s.lampT === 0) msg(s, '鉱石ランプが消えた');
   if (updateHot(s) && s.hot.day > 0) { msg(s, `夜が明けた。今日の高値は「${ORES[s.hot.i].name}」（売値 ${HOT_MUL}倍）`); fx(s, 'hot', { i: s.hot.i }); }
   if (s.mark && s.g[s.mark.r * W + s.mark.c] !== TREASURE) s.mark = null;
+  if (s.quakeT > 0) s.quakeT--;
+  else if (s.f % QUAKE_F === QUAKE_F / 2 && playerRow(s) > SURF + 8 && !s.over) startQuake(s);
   // 流れ星: 夜ごとにひとつ、浅い所に「流れ星のかけら」が落ちる（場所は夜の番号のハッシュ。rnd は使わない）
   if ((s.f + DAY_F * 0.15) % DAY_F === Math.floor(DAY_F * METEOR_PH)) {
     const n = Math.floor((s.f + DAY_F * 0.15) / DAY_F), h = Math.imul(n * 0x9e3779b1 ^ ((s.depot ? s.depot.c0 : 7) * 7919 + (s.coreAt ? s.coreAt.r : 0)), 2654435761) >>> 0;
@@ -287,13 +289,35 @@ function updateDrill(s) {
 }
 // 落石: 下を掘られた岩は、ときどき（ハッシュで約半分）ぐらぐらしてから落ちる。落ちた岩は地面で砕ける（穴をふさがない）
 export const FALL_SHAKE = 50, FALL_P = 0.5;
-function loosen(s, c, r) {
-  if (r <= SURF + 2 || tileAt(s, c, r) !== ROCK || tileAt(s, c, r + 1) !== AIR) return;
-  if ((s.falls || []).some(q => q.c === c && q.r === r)) return;
+function loosen(s, c, r, force = false) {
+  if (r <= SURF + 2 || tileAt(s, c, r) !== ROCK || tileAt(s, c, r + 1) !== AIR) return false;
+  if ((s.falls || []).some(q => q.c === c && q.r === r)) return false;
   const h = Math.imul((c * 73856093) ^ (r * 19349663) ^ (s.seed | 0), 2654435761) >>> 0;
-  if (h / 4294967296 >= FALL_P) return;
+  if (!force && h / 4294967296 >= FALL_P) return false;
   (s.falls || (s.falls = [])).push({ c, r, t: 0, y: r * T, vy: 0, fall: false });
   snd(s, 'creak'); fx(s, 'loose', { c, r });
+  return true;
+}
+// 地震: QUAKE_F ごとに（地下にいれば）QUAKE_T フレーム揺れる。近くの岩が最大3つぐらつき、むき出しの土が最大3つ深い鉱石に変わる
+export const QUAKE_F = 60 * 150, QUAKE_T = 150;
+function startQuake(s) {
+  const pc = Math.floor(s.p.x / T), pr = playerRow(s);
+  s.quakeT = QUAKE_T; s.quakes = (s.quakes || 0) + 1;
+  snd(s, 'rumble'); fx(s, 'quake', {}); msg(s, '地震だ！ 岩が落ちてくるかも。揺れで鉱石が顔を出した');
+  const cells = [];
+  for (let r = Math.max(SURF + 3, pr - 8); r <= Math.min(H - 3, pr + 5); r++) for (let c = Math.max(1, pc - 11); c <= Math.min(W - 2, pc + 11); c++) cells.push([c, r]);
+  const key = ([c, r]) => Math.imul((c * 2246822519) ^ (r * 3266489917) ^ (s.quakes * 668265263) ^ (s.seed | 0), 374761393) >>> 0;
+  cells.sort((a, b) => key(a) - key(b));
+  let rocks = 0; const ores = [];
+  for (const [c, r] of cells) {
+    if (rocks < 3 && loosen(s, c, r, true)) rocks++;
+    if (ores.length < 3 && s.g[r * W + c] === DIRT && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => tileAt(s, c + dc, r + dr) === AIR)) {
+      const d = r - SURF, avail = ORES.map((o, i) => [o, i]).filter(([o]) => o.depth <= d);
+      if (avail.length) { s.g[r * W + c] = ORE; s.sub[r * W + c] = avail[avail.length - 1][1]; ores.push([c, r]); }
+    }
+    if (rocks >= 3 && ores.length >= 3) break;
+  }
+  if (ores.length) fx(s, 'quakeOre', { tiles: ores, col: ORES[s.sub[ores[0][1] * W + ores[0][0]]].color });
 }
 function updateFalls(s) {
   if (!s.falls || !s.falls.length) return;

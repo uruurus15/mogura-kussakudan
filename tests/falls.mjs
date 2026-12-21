@@ -1,6 +1,6 @@
 // falls.mjs — 落石: ぐらついてから落ちる・地面で砕けて穴をふさがない・下にいると当たる
-import { newGame, step, FALL_SHAKE } from '../src/sim.js';
-import { T, W, SURF, AIR, ROCK, DIRT } from '../src/data.js';
+import { newGame, step, FALL_SHAKE, QUAKE_F, QUAKE_T } from '../src/sim.js';
+import { T, W, SURF, AIR, ROCK, DIRT, ORE } from '../src/data.js';
 let bad = 0; const NG = m => { bad++; console.log('NG ' + m); };
 // 縦の穴を作って、いちばん上に岩を置く
 function shaft(s, c, r0, len) {
@@ -29,6 +29,20 @@ function shaft(s, c, r0, len) {
   s.falls = [{ c, r: r0, t: 0, y: r0 * T, vy: 0, fall: false }];
   for (let i = 0; i < FALL_SHAKE + 60; i++) step(s, 0);
   if (!(s.p.hull < h0) || !s.rockHits) NG('下にいたのに当たらない');
+}
+// 3. 地震: 地下にいると QUAKE_F ごとに起きて、むき出しの土が鉱石になる。地上では起きない
+{
+  const s = newGame(7); const c = 20, r0 = SURF + 30;
+  for (let r = r0 - 2; r <= r0; r++) for (let cc = c - 4; cc <= c + 4; cc++) s.g[r * W + cc] = AIR; // 小部屋
+  s.p.x = c * T + 8; s.p.y = r0 * T + T - s.p.h / 2 - 0.01;
+  const ores0 = s.g.filter(v => v === ORE).length;
+  s.f = QUAKE_F / 2 - 1; step(s, 0);
+  if (!(s.quakeT > 0)) NG('地下なのに地震が起きない');
+  if (!(s.g.filter(v => v === ORE).length > ores0)) NG('地震で鉱石が出ない');
+  for (let i = 0; i < QUAKE_T + 5; i++) step(s, 0);
+  if (s.quakeT !== 0) NG('地震が終わらない');
+  const s2 = newGame(7); s2.f = QUAKE_F / 2 - 1; step(s2, 0);
+  if (s2.quakeT) NG('地上でも地震が起きた');
 }
 console.log(bad ? `falls ${bad} NG` : 'falls OK');
 if (bad) process.exitCode = 1;
