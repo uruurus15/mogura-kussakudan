@@ -35,3 +35,4 @@
 - 2026.12.21q: 地震（QUAKE_F=150秒ごと・地上から8マスより下にいるときだけ、QUAKE_T=150フレーム揺れる。近くの岩を最大3つ loosen(force) でぐらつかせ、空気に面した土を最大3つその深さで一番深い鉱石に変える。場所はハッシュで決める。画面の揺れと砂こぼれ、quakeOre の光。6シード鐘 6/6・16〜33分。tests/falls.mjs に地震の確認）。
 - 2026.12.21r: あそびかたを整理（鍵の表はそのまま、説明は見出しつきの短い箇条を2列 .hgrid に）。
 - 2026.12.21s: 晶洞（genWorld の最後に、深さ25m〜鐘の間の上までの岩の GEODE_P=6% を sub=1 に（geodeHash、rnd は使わない）。ダイナマイトで割ると cargo に kind gem「晶洞の宝石」value=geodeValue(深さm)=150+m×4。loosen は晶洞を落とさない。描画は岩の割れ目の紫と水色の結晶＋またたき、割れると fx geode。古いセーブの盤には晶洞なし。6シード鐘 6/6・16〜30分。tests/geode.mjs）。
+- 2026.12.21t: ひと潜りの記録（sim trackDive: 地上から2マスより下で s.dive={f0,deep,dug,best0} を始め、breakTile で dug++、地上（row<SURF）へ戻ったら DIVE_MIN=10m 以上なら fx dive {deep,dug,n,v,sec,best}。best は前の最深が10m以上でそれを超えたとき。助けられたら s.dive=null で出さない。render は上のまん中に5秒のカード（幅184）。tests/dive.mjs。注意: render は draw の中で s.fx を読むので、__mg.ff(n>1) だと途中の fx は描かれない＝確かめるときは ff(1) をくり返す）。

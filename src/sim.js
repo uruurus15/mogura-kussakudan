@@ -229,6 +229,7 @@ export function step(s, inp) {
   p.fuel = Math.max(0, p.fuel);
   if (p.fuel <= 0 && !p.ground) { /* 落ちるだけ */ }
   if (p.fuel <= 0 && playerRow(s) >= SURF) rescue(s, '燃料が切れた');
+  trackDive(s);
   s.maxDepth = Math.max(s.maxDepth, depthM(playerRow(s)));
   // 深さの節目（50m ごと）で村からごほうび
   const m = Math.floor(s.maxDepth / 50);
@@ -358,6 +359,7 @@ function updateFalls(s) {
 
 function breakTile(s, c, r) {
   const i = r * W + c, v = s.g[i], k = s.sub[i];
+  if (s.dive) s.dive.dug++;
   s.g[i] = AIR;
   loosen(s, c, r - 1);
   fx(s, 'break', { c, r, v, k });
@@ -441,6 +443,7 @@ function msg(s, text) { fx(s, 'msg', { text }); }
 
 // 燃料切れ・故障: 地上へ運ばれるが、積み荷はなくなり、運び賃を取られる
 function rescue(s, why) {
+  s.dive = null;
   const p = s.p;
   const fee = Math.min(s.money, 100 + depthM(playerRow(s)) * 3);
   s.money -= fee; s.rescues++;
@@ -565,5 +568,17 @@ export function buyItem(s, id) {
   if (s.money < c) { snd(s, 'no'); return false; }
   s.money -= c; s.items[id]++; snd(s, 'buy');
   return true;
+}
+// ひと潜りの記録: 地上から2マスより下に潜って、地上へ戻ったら（DIVE_MIN m 以上潜っていれば）記録を出す。助けられたときは出さない
+export const DIVE_MIN = 10;
+function trackDive(s) {
+  const row = playerRow(s), m = depthM(row);
+  if (!s.dive && row > SURF + 1) s.dive = { f0: s.f, deep: m, dug: 0, best0: s.maxDepth };
+  if (!s.dive) return;
+  s.dive.deep = Math.max(s.dive.deep, m);
+  if (row < SURF) {
+    const d = s.dive; s.dive = null; s.dives = (s.dives || 0) + 1;
+    if (d.deep >= DIVE_MIN) fx(s, 'dive', { deep: d.deep, dug: d.dug, n: s.p.cargo.length, v: cargoValue(s), sec: Math.round((s.f - d.f0) / 60), best: d.deep > d.best0 && d.best0 >= DIVE_MIN });
+  }
 }
 export function summary(s) { return { time: s.f / 60, earned: s.earned, rescues: s.rescues, maxDepth: s.maxDepth, lv: { ...s.lv } }; }

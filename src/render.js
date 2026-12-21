@@ -22,7 +22,7 @@ export function createRenderer(canvas) {
   const g = canvas.getContext('2d');
   g.imageSmoothingEnabled = false;
   const cam = { x: 0, y: 0, shake: 0 };
-  const parts = [], floats = [], rings = []; let flash = 0;
+  const parts = [], floats = [], rings = []; let flash = 0, dive = null;
   // 光の穴（暗さのマスク）
   const dark = document.createElement('canvas'); dark.width = VW; dark.height = VH;
   const dg = dark.getContext('2d');
@@ -113,6 +113,7 @@ export function createRenderer(canvas) {
       else if (e.t === 'vein') { cam.shake = Math.max(cam.shake, 4); flash = 6; for (const [vc, vr] of e.tiles) { rings.push({ x: vc * T + 8, y: vr * T + 8, r: 2, life: 22, col: e.col }); addPart(vc * T + 8, vr * T + 8, 6, e.col, 2, 30, 0.03); } floats.push({ x: e.x, y: e.y - 28, text: `${e.name}の鉱脈！ ×${e.n}`, life: 100, col: e.col, big: true }); }
       else if (e.t === 'first') { floats.push({ x: e.x, y: e.y - 22, text: `初発見！ ${e.name}`, life: 90, col: '#9ff0ff', big: true }); rings.push({ x: e.x, y: e.y + 8, r: 4, life: 26, col: '#9ff0ff' }); }
       else if (e.t === 'bookDone') { flash = 14; floats.push({ x: s.p.x, y: s.p.y - 34, text: '図鑑そろった！', life: 140, col: '#ffe070', big: true }); }
+      else if (e.t === 'dive') { dive = { ...e, life: 300 }; }
       else if (e.t === 'mile') { flash = 10; floats.push({ x: s.p.x, y: s.p.y - 26, text: `${e.m}m 到達！ +$${e.bonus}`, life: 110, col: '#ffe070', big: true }); }
       else if (e.t === 'sold') { floats.push({ x: s.p.x, y: s.p.y - 20, text: `+$${e.v}`, life: 90, col: '#ffe070', big: true }); for (let i = 0; i < Math.min(40, 6 + e.n * 3); i++) parts.push({ x: s.p.x + (Math.random() - 0.5) * 30, y: s.p.y - 30 - Math.random() * 20, vx: (Math.random() - 0.5) * 1.5, vy: -1.5 - Math.random() * 2, life: 50, max: 50, col: Math.random() < 0.5 ? '#ffd040' : '#fff0a0', grav: 0.15 }); }
     }
@@ -326,6 +327,25 @@ export function createRenderer(canvas) {
         g.save(); g.translate(ex, ey); g.rotate(a); g.fillStyle = `rgba(255,90,60,${pul})`;
         g.beginPath(); g.moveTo(8, 0); g.lineTo(-5, -6); g.lineTo(-2, 0); g.lineTo(-5, 6); g.closePath(); g.fill(); g.restore();
         g.fillStyle = '#ffd8c8'; g.font = '7px sans-serif'; g.textAlign = 'center'; g.fillText(`宝 ${Math.round(Math.hypot(s.mark.c * T + 8 - p.x, s.mark.r * T + 8 - p.y) / T)}マス`, ex, ey + 14); g.textAlign = 'left';
+      }
+    }
+    // ひと潜りの記録（地上へ戻ったとき、上のまん中に5秒）
+    if (dive && !s.over) {
+      if (opts.tick !== false) dive.life--;
+      const L = dive.life, a = Math.min(1, (300 - L) / 12, L / 30), sl = Math.max(0, 1 - (300 - L) / 12) * -16;
+      if (L <= 0) dive = null;
+      else {
+        const w = 184, h = dive.best ? 58 : 48, x = Math.round((VW - w) / 2), y = Math.round(32 + sl);
+        g.globalAlpha = a;
+        g.fillStyle = 'rgba(28,20,14,0.86)'; g.fillRect(x, y, w, h);
+        g.strokeStyle = dive.best ? '#ffd060' : '#a07a48'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+        g.textAlign = 'center'; g.fillStyle = '#ffe8b0'; g.font = 'bold 9px "BIZ UDPGothic", "Meiryo", sans-serif';
+        g.fillText('ひと潜りの記録', x + w / 2, y + 12);
+        g.font = '8px "BIZ UDPGothic", "Meiryo", sans-serif'; g.textAlign = 'left';
+        const rows = [['潜った深さ', dive.deep + 'm'], ['掘ったマス', dive.dug + ''], ['荷台', dive.n + '個 $' + dive.v], ['時間', Math.floor(dive.sec / 60) + '分' + String(dive.sec % 60).padStart(2, '0') + '秒']];
+        rows.forEach((r, i) => { const cx = x + 8 + (i % 2) * 90, cy = y + 25 + Math.floor(i / 2) * 11; g.fillStyle = '#b89a70'; g.fillText(r[0], cx, cy); g.fillStyle = '#fff4d8'; g.textAlign = 'right'; g.fillText(r[1], cx + 78, cy); g.textAlign = 'left'; });
+        if (dive.best) { g.textAlign = 'center'; g.fillStyle = (s.f >> 3) & 1 ? '#ffe070' : '#ffb040'; g.font = 'bold 9px "BIZ UDPGothic", "Meiryo", sans-serif'; g.fillText('★ いちばん深くまで潜った！', x + w / 2, y + 52); }
+        g.globalAlpha = 1;
       }
     }
     if (flash > 0) { g.fillStyle = `rgba(255,250,220,${flash / 40})`; g.fillRect(0, 0, VW, VH); flash--; }
@@ -625,5 +645,5 @@ export function createRenderer(canvas) {
     else { const sx = dx >= 0 ? 1 : -1; const ex = bx + sx * 6; g.fillRect(ex + (sx > 0 ? 0 : -2), y - 3, 2, 6); g.fillRect(ex + (sx > 0 ? 2 : -4), y - 2, 2, 4); g.fillRect(ex + (sx > 0 ? 4 : -5), y - 1, 1, 2); g.fillStyle = '#787888'; g.fillRect(ex + (sx > 0 ? 1 : -2), y - 2 + spin * 2, 2, 1); }
   }
 
-  return { draw, cam, clear: () => { parts.length = 0; floats.length = 0; } };
+  return { draw, cam, clear: () => { parts.length = 0; floats.length = 0; dive = null; } };
 }
