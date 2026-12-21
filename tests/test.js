@@ -23,4 +23,5 @@ for (let i = 0; i < N; i++) {
 }
 if (wins < Math.ceil(N * 2 / 3)) NG(`鐘まで ${wins}/${N}`);
 console.log(bad ? bad + ' NG' : 'all OK');
+await import('./falls.mjs'); // 落石
 await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）

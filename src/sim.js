@@ -175,6 +175,7 @@ export function step(s, inp) {
     }
   }
   updateMobs(s);
+  updateFalls(s);
   if (p.drill) { updateDrill(s); return; }
   // 動く
   const mx = ((inp & K.R) ? 1 : 0) - ((inp & K.L) ? 1 : 0);
@@ -284,9 +285,51 @@ function updateDrill(s) {
     breakTile(s, d.c, d.r);
   }
 }
+// 落石: 下を掘られた岩は、ときどき（ハッシュで約半分）ぐらぐらしてから落ちる。落ちた岩は地面で砕ける（穴をふさがない）
+export const FALL_SHAKE = 50, FALL_P = 0.5;
+function loosen(s, c, r) {
+  if (r <= SURF + 2 || tileAt(s, c, r) !== ROCK || tileAt(s, c, r + 1) !== AIR) return;
+  if ((s.falls || []).some(q => q.c === c && q.r === r)) return;
+  const h = Math.imul((c * 73856093) ^ (r * 19349663) ^ (s.seed | 0), 2654435761) >>> 0;
+  if (h / 4294967296 >= FALL_P) return;
+  (s.falls || (s.falls = [])).push({ c, r, t: 0, y: r * T, vy: 0, fall: false });
+  snd(s, 'creak'); fx(s, 'loose', { c, r });
+}
+function updateFalls(s) {
+  if (!s.falls || !s.falls.length) return;
+  const p = s.p;
+  for (let i = s.falls.length - 1; i >= 0; i--) {
+    const q = s.falls[i];
+    if (!q.fall) {
+      if (++q.t < FALL_SHAKE) { if (q.t % 10 === 0) fx(s, 'grit', { x: q.c * T + 8, y: q.r * T + T }); continue; }
+      if (s.g[q.r * W + q.c] !== ROCK) { s.falls.splice(i, 1); continue; } // ダイナマイトで消えた
+      s.g[q.r * W + q.c] = AIR; q.fall = true; snd(s, 'rumble');
+      loosen(s, q.c, q.r - 1); // 上の岩もつられて
+      continue;
+    }
+    q.vy = Math.min(6, q.vy + 0.28); q.y += q.vy;
+    const x = q.c * T;
+    // もぐら号に当たる
+    if (!s.over && Math.abs(p.x - (x + 8)) < (p.w / 2 + 6) && Math.abs(p.y - (q.y + 8)) < (p.h / 2 + 6)) {
+      hurt(s, Math.round(6 + Math.max(0, playerRow(s) - SURF) * 0.08), '落石');
+      s.rockHits = (s.rockHits || 0) + 1;
+      fx(s, 'rockBreak', { x: x + 8, y: q.y + 8, hit: true }); snd(s, 'boom');
+      s.falls.splice(i, 1); continue;
+    }
+    // 下の地面で砕ける
+    const below = tileAt(s, q.c, Math.floor((q.y + T) / T));
+    if (below !== AIR || q.y > H * T) {
+      q.y = Math.floor((q.y + T) / T) * T - T;
+      fx(s, 'rockBreak', { x: x + 8, y: q.y + 8 }); snd(s, 'thud');
+      s.falls.splice(i, 1);
+    }
+  }
+}
+
 function breakTile(s, c, r) {
   const i = r * W + c, v = s.g[i], k = s.sub[i];
   s.g[i] = AIR;
+  loosen(s, c, r - 1);
   fx(s, 'break', { c, r, v, k });
   const p = s.p;
   if (v === ORE || v === TREASURE) {

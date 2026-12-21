@@ -110,6 +110,8 @@ export function makeBot() {
     if (final && r >= s.coreAt.r - 3) {
       if (Math.abs(c - s.coreAt.c) <= 1) { const v = tileAt(s, c, r + 1); if (v === AIR || digOk(s, v, r + 1)) return moveTo(s, c, r, c, r + 1); }
       dir = c < s.coreAt.c ? 1 : -1;
+      // 鐘への横道が岩でふさがっていたらダイナマイト（下へ逃げて戻る、の行ったり来たりを防ぐ）
+      if (tileAt(s, c + dir, r) === ROCK && s.items.dyn && (p.ground || r === s.coreAt.r)) return K.I3;
     }
     // 横穴
     const side = tileAt(s, c + dir, r);

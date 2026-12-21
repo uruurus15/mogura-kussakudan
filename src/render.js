@@ -1,5 +1,5 @@
 // render.js — 地層・もぐら号・光・粒の描画（480×270 の内部解像度）
-import { maxFuel, maxHull, playerRow } from './sim.js';
+import { maxFuel, maxHull, playerRow, FALL_SHAKE } from './sim.js';
 import { villageLv, T, W, H, SURF, VW, VH, AIR, DIRT, ROCK, ORE, GAS, LAVA, CORE, WALL, TREASURE, ORES, BUILD, depthM } from './data.js';
 
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -90,6 +90,9 @@ export function createRenderer(canvas) {
         const col = e.v === ROCK ? '#9a98a0' : e.v === ORE ? ORES[e.k].color : e.v === LAVA ? '#ff8030' : rgb(dirtRGB(e.r), 1.1);
         addPart(e.c * T + 8, e.r * T + 8, 8, col, 1.8, 28);
       } else if (e.t === 'got') floats.push({ x: e.x, y: e.y, text: `${e.name} $${e.value}`, life: 70, col: e.treasure ? '#ffe080' : '#e8f4ff' });
+      else if (e.t === 'grit') addPart(e.x + (Math.random() - 0.5) * 12, e.y, 2, '#8a8478', 0.4, 24, 0.12);
+      else if (e.t === 'loose') { cam.shake = Math.max(cam.shake || 0, 2); addPart(e.c * T + 8, e.r * T + T, 5, '#8a8478', 0.6, 26, 0.12); }
+      else if (e.t === 'rockBreak') { addPart(e.x, e.y, e.hit ? 18 : 12, '#9a98a0', 2.2, 30, 0.14); addPart(e.x, e.y + 4, 8, 'rgba(180,170,150,0.7)', 1, 36, -0.01); cam.shake = Math.max(cam.shake || 0, e.hit ? 7 : 3); }
       else if (e.t === 'boom') { addPart(e.x, e.y, e.big ? 40 : 24, '#ffb040', 3, 34, 0.02); addPart(e.x, e.y, 18, '#605860', 2, 50, -0.02); cam.shake = e.big ? 10 : 6; }
       else if (e.t === 'lava') { addPart(e.x, e.y, 20, '#ff6020', 2.4, 36); cam.shake = 4; }
       else if (e.t === 'hurt') { cam.shake = Math.max(cam.shake, 4); floats.push({ x: e.x, y: e.y - 10, text: `-${e.dmg}`, life: 50, col: '#ff7070' }); }
@@ -218,6 +221,19 @@ export function createRenderer(canvas) {
       else { g.fillRect(x - 6, y, 4, 2); g.fillRect(x + 2, y, 4, 2); g.fillRect(x - 7, y + 2, 2, 1); g.fillRect(x + 5, y + 2, 2, 1); }
       g.fillRect(x - 2, y - 3, 1, 1); g.fillRect(x + 1, y - 3, 1, 1);
       g.fillStyle = angry ? '#ff5040' : '#ffd070'; g.fillRect(x - 1, y - 1, 1, 1); g.fillRect(x + 1, y - 1, 1, 1);
+    }
+    // 落石: ぐらつく岩（小さく揺れ、ひびが光る）と落ちてくる岩
+    for (const q of s.falls || []) {
+      const x = q.c * T - ox, y = (q.fall ? q.y : q.r * T) - oy;
+      if (x < -T || x > VW || y < -T || y > VH) continue;
+      const jx = q.fall ? 0 : Math.round(Math.sin(q.t * 1.7) * (1 + q.t / FALL_SHAKE));
+      g.fillStyle = '#100c0a'; if (!q.fall) g.fillRect(Math.round(x), Math.round(y), T, T);
+      g.fillStyle = '#5e5c64'; g.fillRect(Math.round(x + jx), Math.round(y), T, T);
+      g.fillStyle = '#7a7882'; g.fillRect(Math.round(x + jx) + 1, Math.round(y) + 1, 14, 12);
+      g.fillStyle = '#9a98a2'; g.fillRect(Math.round(x + jx) + 2, Math.round(y) + 2, 7, 2); g.fillRect(Math.round(x + jx) + 2, Math.round(y) + 2, 2, 5);
+      g.fillStyle = q.fall ? '#4a4850' : (q.t >> 3) % 2 ? '#ff9060' : '#4a4850'; // ひび（落ちる前は赤く点滅）
+      g.fillRect(Math.round(x + jx) + 8, Math.round(y) + 4, 1, 5); g.fillRect(Math.round(x + jx) + 9, Math.round(y) + 8, 3, 1);
+      if (!q.fall) { g.fillStyle = 'rgba(255,140,90,0.85)'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; if ((q.t >> 3) % 2) g.fillText('!', Math.round(x + 8), Math.round(y) - 2); }
     }
     if (!opts.noMole) drawMole(s, p, ox, oy);
     // 弱ったもぐら号: 燃料が少ないと黒いけむりをぽすぽす、装甲が少ないと火花
