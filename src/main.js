@@ -2,6 +2,7 @@
 import { villageLv, VILLAGE_MSG, TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { ACH, loadAch, saveAch, checkAch } from './ach.js';
 import { ZEN_MAX, spawnMobs, spawnWorms, newQuest, questHave, deliverQuest, itemValue, updateHot, HOT_MUL, depotSell, depotAt, carveDepot, springAt, carveSpring, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { icon, oreIcon, treasureIcon } from './icons.js';
 import { metalTex } from './plate.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
@@ -149,9 +150,10 @@ function btn(label, fn, disabled = false, cls = '') {
   e.addEventListener('click', () => { if (guard()) return; audio.unlock(); fn(); flushSounds(); renderShop(); });
   return e;
 }
-function row(html, button) { const d = document.createElement('div'); d.className = 'srow'; const t = document.createElement('div'); t.className = 'stx'; t.innerHTML = html; d.appendChild(t); if (button) d.appendChild(button); return d; }
+function row(html, button, ic = '') { const d = document.createElement('div'); d.className = 'srow'; if (ic) d.innerHTML = ic; const t = document.createElement('div'); t.className = 'stx'; t.innerHTML = html; d.appendChild(t); if (button) d.appendChild(button); return d; }
+const goodsIcon = name => { const i = ORES.findIndex(o => o.name === name), t = TREASURES.findIndex(o => o.name === name); return i >= 0 ? oreIcon(i) : t >= 0 ? treasureIcon(t) : ''; };
 function bookHtml() {
-  const cell = (key, name, col) => s.book[key] ? `<span class="bk on" style="--c:${col}">${name}</span>` : '<span class="bk">？？？</span>';
+  const cell = (key, name, col) => s.book[key] ? `<span class="bk on" style="--c:${col}">${goodsIcon(name)}${name}</span>` : '<span class="bk">？？？</span>';
   const n = Object.keys(s.book).length;
   return `<b>図鑑</b> ${n} / ${BOOK_SIZE}　<span class="dim">はじめて掘ったものは売値2倍。全部そろうと $${BOOK_BONUS}</span><br>` +
     ORES.map((o, i) => cell('o' + i, o.name, o.color)).join('') + TREASURES.map((t, i) => cell('t' + i, t.name, '#ffe080')).join('');
@@ -162,46 +164,46 @@ function renderShop() {
   const p = s.p;
   if (shopOpen === 'fuel') {
     const need = maxFuel(s) - p.fuel, full = Math.ceil(need * FUEL_PRICE);
-    box.appendChild(row(`燃料 <b>${p.fuel.toFixed(1)}</b> / ${maxFuel(s)}L　<span class="dim">1L $${FUEL_PRICE}</span>`, null));
-    box.appendChild(row('満タンにする', btn(need < 0.05 ? '満タンです' : `$${full}`, () => refuel(s), need < 0.05 || (s.money < 1 && p.fuel >= maxFuel(s) * 0.5))));
+    box.appendChild(row(`燃料 <b>${p.fuel.toFixed(1)}</b> / ${maxFuel(s)}L　<span class="dim">1L $${FUEL_PRICE}</span>`, null, icon('tank')));
+    box.appendChild(row('満タンにする', btn(need < 0.05 ? '満タンです' : `$${full}`, () => refuel(s), need < 0.05 || (s.money < 1 && p.fuel >= maxFuel(s) * 0.5)), icon('fuel')));
     if (s.money < full && need >= 0.05) box.appendChild(row('<span class="dim">お金が足りない分は入れられるだけ入れます。すっからかんのときは、村の人が半分まで分けてくれます</span>', null));
   } else if (shopOpen === 'sell') {
     if (!s.quest) newQuest(s);
     { const q = s.quest, have = questHave(s), o = ORES[q.i];
       box.appendChild(row(`<b>村の頼みごと</b>　<span class="dim">${q.who}より</span><br><span style="color:${o.color}">${o.name}</span> を ${q.n}個ほしい（荷台に ${have}個）<br><span class="dim">ふつうに売ると $${o.value * q.n}</span>`,
-        btn(have >= q.n ? `わたす $${q.reward}` : `$${q.reward}`, () => { const v = deliverQuest(s); if (v) toast(`${q.who}に${o.name}をわたした。お礼 $${v}`, 2200); }, have < q.n, 'go'))); }
+        btn(have >= q.n ? `わたす $${q.reward}` : `$${q.reward}`, () => { const v = deliverQuest(s); if (v) toast(`${q.who}に${o.name}をわたした。お礼 $${v}`, 2200); }, have < q.n, 'go'), oreIcon(q.i))); }
     const groups = {};
     updateHot(s);
-    if (s.hot) box.appendChild(row(`<span class="hot">今日の高値</span> ${ORES[s.hot.i].name}　<span class="dim">ふだんの ${HOT_MUL}倍（$${ORES[s.hot.i].value} → $${Math.round(ORES[s.hot.i].value * HOT_MUL)}）。夜が明けると変わる</span>`, null));
+    if (s.hot) box.appendChild(row(`<span class="hot">今日の高値</span> ${ORES[s.hot.i].name}　<span class="dim">ふだんの ${HOT_MUL}倍（$${ORES[s.hot.i].value} → $${Math.round(ORES[s.hot.i].value * HOT_MUL)}）。夜が明けると変わる</span>`, null, oreIcon(s.hot.i)));
     for (const o of p.cargo) { groups[o.name] = groups[o.name] || { n: 0, v: 0, hot: false }; groups[o.name].n++; groups[o.name].v += itemValue(s, o); if (itemValue(s, o) !== o.value) groups[o.name].hot = true; }
     const names = Object.keys(groups);
     if (!names.length) box.appendChild(row('<span class="dim">荷台は空っぽです。地面を掘って鉱石を集めてこよう</span>', null));
-    for (const n of names) box.appendChild(row(`${n} ×${groups[n].n}${groups[n].hot ? ' <span class="hot">高値</span>' : ''}`, Object.assign(document.createElement('span'), { className: 'price', textContent: `$${groups[n].v}` })));
+    for (const n of names) box.appendChild(row(`${n} ×${groups[n].n}${groups[n].hot ? ' <span class="hot">高値</span>' : ''}`, Object.assign(document.createElement('span'), { className: 'price', textContent: `$${groups[n].v}` }), goodsIcon(n)));
     if (names.length) box.appendChild(row(`合計`, btn(`全部売る $${cargoValue(s)}`, () => { const v = sellAll(s); toast(`$${v} で売れた`, 1800); }, false, 'go')));
     box.appendChild(row(`<span class="dim">鉱石の買い取り値: ${ORES.map(o => `${o.name} $${o.value}`).join('・')}</span>`, null));
     box.appendChild(row(bookHtml(), null));
   } else if (shopOpen === 'shop') {
     const need = maxHull(s) - p.hull;
-    box.appendChild(row(`装甲 <b>${Math.round(p.hull)}</b> / ${maxHull(s)}　<span class="dim">修理 1あたり $${REPAIR_PRICE}</span>`, btn(need <= 0 ? '修理いらず' : `修理 $${need * REPAIR_PRICE}`, () => repair(s), need <= 0)));
+    box.appendChild(row(`装甲 <b>${Math.round(p.hull)}</b> / ${maxHull(s)}　<span class="dim">修理 1あたり $${REPAIR_PRICE}</span>`, btn(need <= 0 ? '修理いらず' : `修理 $${need * REPAIR_PRICE}`, () => repair(s), need <= 0), icon('repair')));
     for (const id of UP_KEYS) {
       const u = UPS[id], lv = s.lv[id], next = u.costs[lv + 1];
       const now = u.unit(u.val[lv]), nx = next !== undefined ? u.unit(u.val[lv + 1]) : '';
       const pips = '<span class="pip on">■</span>'.repeat(lv + 1) + '<span class="pip">■</span>'.repeat(5 - lv);
       const extra = id === 'drill' && lv < CORE_DRILL ? `<br><span class="dim">Lv${CORE_DRILL + 1} で、底の眠り鐘を掘れる</span>` : '';
       box.appendChild(row(`<b>${u.name}</b> ${pips}<br><span class="dim">${u.desc}: ${now}${nx ? ' → ' + nx : '（最大）'}</span>${extra}`,
-        btn(next === undefined ? '最大' : `$${next}`, () => { if (buyUp(s, id)) toast(`${u.name}を強くした`, 1500); }, next === undefined || s.money < next, 'up')));
+        btn(next === undefined ? '最大' : `$${next}`, () => { if (buyUp(s, id)) toast(`${u.name}を強くした`, 1500); }, next === undefined || s.money < next, 'up'), icon(id)));
     }
   } else if (shopOpen === 'depot') {
     const needF = maxFuel(s) - p.fuel, fullF = Math.ceil(needF * FUEL_PRICE * DEPOT_MUL), needH = maxHull(s) - p.hull;
-    box.appendChild(row('<span class="dim">地の底で店を開いているもぐらのおやじ。「ここまで運ぶのは骨でね、値は村の倍だよ」</span>', null));
-    box.appendChild(row(`燃料 <b>${p.fuel.toFixed(1)}</b> / ${maxFuel(s)}L　<span class="dim">1L $${FUEL_PRICE * DEPOT_MUL}</span>`, btn(needF < 0.05 ? '満タンです' : `満タン $${fullF}`, () => refuel(s, DEPOT_MUL), needF < 0.05 || s.money < FUEL_PRICE * DEPOT_MUL)));
-    box.appendChild(row(`装甲 <b>${Math.round(p.hull)}</b> / ${maxHull(s)}　<span class="dim">修理 1あたり $${REPAIR_PRICE * DEPOT_MUL}</span>`, btn(needH <= 0 ? '修理いらず' : `修理 $${needH * REPAIR_PRICE * DEPOT_MUL}`, () => repair(s, DEPOT_MUL), needH <= 0 || s.money < REPAIR_PRICE * DEPOT_MUL)));
+    box.appendChild(row('<span class="dim">地の底で店を開いているもぐらのおやじ。「ここまで運ぶのは骨でね、値は村の倍だよ」</span>', null, icon('mole')));
+    box.appendChild(row(`燃料 <b>${p.fuel.toFixed(1)}</b> / ${maxFuel(s)}L　<span class="dim">1L $${FUEL_PRICE * DEPOT_MUL}</span>`, btn(needF < 0.05 ? '満タンです' : `満タン $${fullF}`, () => refuel(s, DEPOT_MUL), needF < 0.05 || s.money < FUEL_PRICE * DEPOT_MUL), icon('fuel')));
+    box.appendChild(row(`装甲 <b>${Math.round(p.hull)}</b> / ${maxHull(s)}　<span class="dim">修理 1あたり $${REPAIR_PRICE * DEPOT_MUL}</span>`, btn(needH <= 0 ? '修理いらず' : `修理 $${needH * REPAIR_PRICE * DEPOT_MUL}`, () => repair(s, DEPOT_MUL), needH <= 0 || s.money < REPAIR_PRICE * DEPOT_MUL), icon('repair')));
     const v = Math.round(cargoValue(s) * DEPOT_SELL);
-    box.appendChild(row(`荷台の鉱石 ${p.cargo.length}個　<span class="dim">ここでは村の ${Math.round(DEPOT_SELL * 100)}% で引き取り（村なら $${cargoValue(s)}）</span>`, btn(p.cargo.length ? `全部売る $${v}` : '空っぽ', () => { const w = depotSell(s); if (w) toast(`$${w} で引き取ってもらった`, 1800); }, !p.cargo.length, 'go')));
+    box.appendChild(row(`荷台の鉱石 ${p.cargo.length}個　<span class="dim">ここでは村の ${Math.round(DEPOT_SELL * 100)}% で引き取り（村なら $${cargoValue(s)}）</span>`, btn(p.cargo.length ? `全部売る $${v}` : '空っぽ', () => { const w = depotSell(s); if (w) toast(`$${w} で引き取ってもらった`, 1800); }, !p.cargo.length, 'go'), icon('cargo')));
   } else if (shopOpen === 'items') {
     ITEM_KEYS.forEach((id, i) => {
       const it = ITEMS[id];
-      box.appendChild(row(`<b>${it.name}</b>　<span class="dim">持っている ${s.items[id]}・キー ${i + 1}</span><br><span class="dim">${it.desc}</span>`, btn(`$${it.price}`, () => buyItem(s, id), s.money < it.price)));
+      box.appendChild(row(`<b>${it.name}</b>　<span class="dim">持っている ${s.items[id]}・キー ${i + 1}</span><br><span class="dim">${it.desc}</span>`, btn(`$${it.price}`, () => buyItem(s, id), s.money < it.price), icon(id)));
     });
   }
   $('shop-money').textContent = `所持金 $${s.money}`;
