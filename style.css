@@ -2,7 +2,7 @@
 html, body { margin: 0; height: 100%; background: #14100c; color: #fbf3df; font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif; overflow: hidden; }
 body { display: flex; align-items: center; justify-content: center; }
 #wrap { position: relative; width: 960px; height: 540px; --k: 2; font-size: calc(var(--k) * 6px); }
-#game { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
 button { font: inherit; }
 
 /* ---- 遊んでいるときの表示 ---- */
@@ -94,3 +94,59 @@ h2 { margin: 0 0 0.2em; font-weight: normal; font-size: 2em; color: #ffe9b0; let
 .hgrid li { margin: 0.12em 0; }
 .hgrid .lead { grid-column: 1 / -1; margin: 0; }
 .hgrid { font-size: 1.08em; }
+
+/* ==== 見た目の仕上げ: 鉄板・真鍮・坑内の灯 ==== */
+#top { background: var(--bar) 0 0 / 100% 100%; border-bottom: 2px solid #120d10; box-shadow: 0 2px 7px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,232,200,0.35); text-shadow: 0 1px 2px #000; font-weight: bold; gap: 0.7em; }
+#top .stat { display: inline-flex; align-items: center; height: 1.75em; padding: 0 0.7em; border-radius: 0.5em; background: rgba(10,6,10,0.55); box-shadow: inset 0 1px 3px rgba(0,0,0,0.85), 0 1px 0 rgba(255,255,255,0.14); color: #d8c8b4; font-size: 0.94em; }
+#top .stat:empty { display: none; }
+#top .stat b { font-weight: bold; color: #fff6e0; }
+#top .money b { color: #ffd84e; font-size: 1.12em; }
+.bar { width: 5.6em; height: 0.78em; border: 1px solid #0c080a; border-radius: 0.4em; background: #120c10; box-shadow: inset 0 1px 2px #000, 0 0 0 1px #8a6a3c; overflow: hidden; }
+.bar i { background: linear-gradient(180deg, #ffe48a, #f89a1c 48%, #b85a08); border-radius: 0.3em; }
+.bar.hull i { background: linear-gradient(180deg, #c8f0ff, #4aa4e4 48%, #1c5c9c); }
+.bar i.warn { background: linear-gradient(180deg, #ffb0a0, #ff3c28 48%, #a01008); }
+#items span { padding: 0.08em 0.5em; border-radius: 0.4em; background: rgba(10,6,10,0.5); border: 1px solid #8a6a3c; color: #ffe9b8; }
+#top button { padding: 0.1em 0.7em; background: var(--brass) 0 0 / 100% 100%; border: 1px solid #2c1606; color: #3a1c04; text-shadow: 0 1px 0 rgba(255,240,190,0.7); font-weight: bold; border-radius: 0.4em; box-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+#top button:hover { background: var(--brass) 0 0 / 100% 100%; filter: brightness(1.15); }
+#hint { background: var(--steel) 0 0 / 100% 100%; border: 2px solid #ffc850; color: #fff6dc; font-weight: bold; text-shadow: 0 1px 2px #000; border-radius: 0.6em; box-shadow: 0 3px 10px rgba(0,0,0,0.6); }
+#msg { background: rgba(26,16,14,0.92); border: 2px solid #b8843c; border-radius: 0.6em; font-weight: bold; color: #fff2d4; box-shadow: 0 3px 10px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,220,150,0.16); }
+h2 { font-weight: bold; color: #44220a; letter-spacing: 0.2em; text-indent: 0.2em; padding: 0.18em 1.6em 0.24em; background: var(--brass) 0 0 / 100% 100%; border: 2px solid #2c1606; border-radius: 0.3em; text-shadow: 0 1px 0 rgba(255,240,190,0.8); box-shadow: 0 4px 12px rgba(0,0,0,0.6); font-size: 1.7em; }
+h2 small { font-size: 0.6em; letter-spacing: 0.05em; }
+.menu button, .srow button { background: var(--steel) 0 0 / 100% 100%; border: 2px solid #120d12; color: #fff4dc; font-weight: bold; text-shadow: 0 1px 2px #000, 0 0 3px #000; border-radius: 0.45em; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 3px 7px rgba(0,0,0,0.5); transition: transform .08s, filter .12s; }
+.menu button:hover:not([disabled]), .menu button:focus-visible, .srow button:hover:not([disabled]), .srow button:focus-visible { background: var(--brass) 0 0 / 100% 100%; border-color: #ffe08a; color: #3a1c04; text-shadow: 0 1px 0 rgba(255,240,190,0.85); box-shadow: 0 0 14px rgba(255,190,70,0.7), 0 3px 7px rgba(0,0,0,0.5); }
+.menu button:active:not([disabled]), .srow button:active:not([disabled]) { transform: translateY(1px); }
+.menu button[disabled], .srow button[disabled] { opacity: 1; filter: grayscale(0.6) brightness(0.62); }
+.srow button.up, .srow button.go { background: var(--brass) 0 0 / 100% 100%; color: #3a1c04; text-shadow: 0 1px 0 rgba(255,240,190,0.85); }
+.scr.dim, #scr-ach { background: rgba(8,4,10,0.72); }
+/* タイトル */
+#scr-title { background: none; align-items: flex-start; justify-content: center; padding: 3.2em 0 1.2em 1.8em; gap: 0.5em; }
+#scr-title > * { width: 28em; }
+#scr-title #ver { width: auto; }
+.logo { letter-spacing: 0; line-height: 1.02; font-size: 1em; text-align: center; text-shadow: none; font-weight: 900; }
+.logo small { font-size: 1em; letter-spacing: 0.34em; text-indent: 0.34em; font-weight: bold; color: #ffdf98; text-shadow: 0 1px 3px #000; }
+.logo span { display: block; font-weight: 900; -webkit-text-stroke: 0.04em #3a1a06; paint-order: stroke fill; background: linear-gradient(180deg, #fffbe0 8%, #ffd44c 46%, #e8861c 56%, #ffc040 92%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0.035em 0 #7a3c0c) drop-shadow(0 0.05em 0 #2a1004) drop-shadow(0 0.06em 0.1em rgba(0,0,0,0.8)); }
+.lg-a { font-size: 4.7em; letter-spacing: 0.04em; }
+.lg-b { font-size: 6.1em; letter-spacing: 0.06em; margin-top: -0.08em; }
+#scr-title .lead { font-size: 0.98em; line-height: 1.6; color: #fff0d8; text-shadow: 0 1px 3px #000, 0 0 6px #000; margin: 0.4em 0 0.2em; }
+#scr-title .menu > button { width: 17em; font-size: 1.22em; padding: 0.42em 1em; }
+#scr-title .row button { min-width: 0; padding: 0.32em 1em; font-size: 1em; }
+#title-info { text-shadow: 0 1px 3px #000; font-weight: bold; }
+/* 店・あそびかた・実績・結果: 鋲を打った板 */
+.shop, .howbody, #ach-list, #res-body, #scr-pause .menu { background: var(--panel) 0 0 / 100% 100%; border: 2px solid #140c0a; border-radius: 0.6em; box-shadow: 0 8px 24px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(255,214,150,0.28); }
+.shop { width: 78%; padding: 1em 1.6em 0.9em; }
+.shop-head { align-items: center; }
+.shop-head h2 { font-size: 1.4em; margin: 0; }
+#shop-money { font-weight: bold; padding: 0.15em 0.8em; background: rgba(10,6,8,0.6); border-radius: 0.5em; box-shadow: inset 0 1px 3px #000; }
+.srow { background: rgba(14,8,8,0.5); border: 1px solid rgba(255,214,150,0.16); border-radius: 0.45em; padding: 0.34em 0.7em; }
+.stx b { font-weight: bold; }
+.pip { color: #1c1210; font-size: 0.85em; } .pip.on { color: #ffc232; text-shadow: 0 0 5px #ff9a20; }
+.bk { background: rgba(0,0,0,0.4); border-color: #6a5a4a; color: #9a8a78; border-radius: 0.4em; } .bk.on { box-shadow: 0 0 5px var(--c); font-weight: bold; }
+.howbody { max-height: 74%; overflow-y: auto; padding: 1em 1.8em; width: 92%; }
+.howbody .hgrid { max-width: 100%; margin-top: 0.6em; font-size: 1em; } .howbody .keys { font-size: 0.98em; }
+#ach-list { max-height: 74%; overflow-y: auto; padding: 1em 1.4em; max-width: 54em; width: 86%; grid-auto-rows: min-content; }
+.achrow { background: rgba(14,8,8,0.62); border: 1px solid #4a3a30; opacity: 0.75; } .achrow.got { background: linear-gradient(90deg, rgba(200,130,30,0.42), rgba(60,34,14,0.6)); }
+#res-body { padding: 1.2em 3em; } #scr-pause .menu { padding: 1.3em 2.4em; }
+#achpop { background: var(--panel) 0 0 / 100% 100%; }
+::-webkit-scrollbar { width: 9px; } ::-webkit-scrollbar-track { background: rgba(0,0,0,0.35); border-radius: 5px; } ::-webkit-scrollbar-thumb { background: #b07a30; border-radius: 5px; }
+.scr.dim { opacity: 1; font-size: 1em; }
+#shop-body { padding-right: 0.3em; } .shop .menu { align-self: center; }

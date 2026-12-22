@@ -2,6 +2,7 @@
 import { villageLv, VILLAGE_MSG, TREASURES, T, W, H, SURF, VW, VH, K, UPS, UP_KEYS, ITEMS, ITEM_KEYS, BUILD, FUEL_PRICE, REPAIR_PRICE, CORE_DRILL, ORES, depthM, AIR, ROCK } from './data.js';
 import { ACH, loadAch, saveAch, checkAch } from './ach.js';
 import { ZEN_MAX, spawnMobs, spawnWorms, newQuest, questHave, deliverQuest, itemValue, updateHot, HOT_MUL, depotSell, depotAt, carveDepot, springAt, carveSpring, DEPOT_MUL, DEPOT_SELL, BOOK_SIZE, BOOK_BONUS, newGame, step, maxHull, maxFuel, maxCargo, cargoValue, buildingHere, refuel, sellAll, repair, buyUp, buyItem, playerRow, summary } from './sim.js';
+import { metalTex } from './plate.js';
 import { createRenderer } from './render.js';
 import { readInput, onKey, clearInput } from './input.js';
 import * as audio from './audio.js';
@@ -322,12 +323,9 @@ function frame(t) {
   else { acc = 0; readInput(); drawTitleBg(t); }
   requestAnimationFrame(frame);
 }
-let titleS = null;
-function drawTitleBg(t) {
-  if (!titleS) { titleS = newGame(7); titleS.p.y = (SURF + 6) * T; titleS.p.x = 20 * T; }
-  titleS.f = Math.floor(t / 16);
-  R.draw(titleS, { snap: true, noMole: true });
-}
+function drawTitleBg(t) { R.title(t / 16); }
+// 画面の部品の材質
+for (const [k, w, h, tone, o] of [['--iron', 512, 256, ['#17151c', '#3a3742', '#6a6674'], { seed: 3 }], ['--bar', 512, 42, ['#1c1720', '#443c44', '#7c7078'], { seed: 6 }], ['--brass', 320, 60, ['#6a3c10', '#c88a2c', '#ffe08a'], { seed: 8, rivet: 5 }], ['--panel', 640, 400, ['#1d1412', '#4c3426', '#7e5a3c'], { seed: 12, rivet: 7 }], ['--steel', 320, 60, ['#1e1c26', '#56505e', '#968e9c'], { seed: 9, rivet: 4 }]]) document.documentElement.style.setProperty(k, `url(${metalTex(w, h, tone, o)})`);
 window.addEventListener('beforeunload', () => { if (mode === 'play' || mode === 'pause' || mode === 'shop') writeSave(); });
 
 // デバッグ用（ブラウザでの確かめに使う）
