@@ -265,6 +265,7 @@ function hud() {
 
 let villageSeen = null;
 function handleFx() {
+  R.push(s.fx);
   if (s.fx.length || s.f % 30 === 0) achieve(new Set(s.fx.map(e => e.t)));
   { const vl = villageLv(s.earned || 0); if (villageSeen === null || villageSeen.s !== s) villageSeen = { s, vl }; else if (vl > villageSeen.vl) { villageSeen.vl = vl; toast(`🏡 ${VILLAGE_MSG[vl - 1]}（稼いだ合計 $${(s.earned || 0).toLocaleString()}）`, 3200); } }
   for (const e of s.fx) {

@@ -26,8 +26,10 @@ export function createRenderer(canvas) {
     for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = Math.random() * sp; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.4, life, max: life, col, grav }); }
   }
 
+  let fxq = null; // 1コマに何回か進んでも、間の効果を落とさないようにためておく（push を使わないときは s.fx をそのまま）
+  const push = fx => { (fxq || (fxq = [])).push(...fx); };
   function events(s) {
-    for (const e of s.fx) {
+    for (const e of fxq ? fxq.splice(0) : s.fx) {
       if (e.t === 'dust' && s.p.zen > 0) addPart(e.x + (Math.random() - 0.5) * 6, e.y + (Math.random() - 0.5) * 6, 3, Math.random() < 0.5 ? '#ffd060' : '#ff8030', 2.6, 16, 0.1);
       if (e.t === 'dust') { const col = rgb(dirtRGB(e.r), 1.1); addPart(e.c * T + 8 + (Math.random() - 0.5) * 8, e.r * T + 4 + Math.random() * 8, 2 + (s.p.combo >> 1), col, 1.2 + s.p.combo * 0.2, 20); if (s.p.combo >= 2) addPart((e.x + e.c * T + 8) / 2, (e.y + e.r * T + 8) / 2, s.p.combo - 1, '#ffe080', 2.2, 12, 0.05); }
       else if (e.t === 'break') {
@@ -147,7 +149,7 @@ export function createRenderer(canvas) {
       const L = dive.life, a = Math.max(0, Math.min(1, (300 - L) / 12, L / 30)), sl = Math.max(0, 1 - (300 - L) / 12) * -16;
       if (L <= 0) dive = null;
       else {
-        const w = 204, h = dive.best ? 70 : 57, x = (VW - w) / 2, y = 30 + sl; g.save(); g.globalAlpha = a; shadow(g, x + w / 2, y + h, w * 0.5, 7, 0.5); rr(g, x, y, w, h, 4); body(g, '#5c3c22', y, y + h, { hi: 0.2, lo: 0.4, lw: 1.4 }); rr(g, x + 3, y + 3, w - 6, h - 6, 2.4); stroke(g, dive.best ? '#ffd45a' : '#c89858', 0.8); for (const [a1, b] of [[6, 6], [w - 6, 6], [6, h - 6], [w - 6, h - 6]]) ball(g, x + a1, y + b, 1.7, '#e8b850', { lw: 0.4 });
+        const w = 204, h = dive.best ? 70 : 57, x = (VW - w) / 2, y = 37 + sl; g.save(); g.globalAlpha = a; shadow(g, x + w / 2, y + h, w * 0.5, 7, 0.5); rr(g, x, y, w, h, 4); body(g, '#5c3c22', y, y + h, { hi: 0.2, lo: 0.4, lw: 1.4 }); rr(g, x + 3, y + 3, w - 6, h - 6, 2.4); stroke(g, dive.best ? '#ffd45a' : '#c89858', 0.8); for (const [a1, b] of [[6, 6], [w - 6, 6], [6, h - 6], [w - 6, h - 6]]) ball(g, x + a1, y + b, 1.7, '#e8b850', { lw: 0.4 });
         label('ひと潜りの記録', x + w / 2, y + 14.5, 9.4, '#ffe6a0'); g.fillStyle = 'rgba(255,220,150,0.35)'; g.fillRect(x + 14, y + 19, w - 28, 0.6);
         [['潜った深さ', dive.deep + 'm'], ['掘ったマス', dive.dug + ''], ['荷台', dive.n + '個 $' + dive.v], ['時間', Math.floor(dive.sec / 60) + '分' + String(dive.sec % 60).padStart(2, '0') + '秒']].forEach((r, i) => { const cx = x + 12 + (i % 2) * 94, cy = y + 31 + Math.floor(i / 2) * 13; g.font = `8px ${FONT}`; g.textAlign = 'left'; g.fillStyle = '#d8b484'; g.fillText(r[0], cx, cy); g.font = `bold 8.4px ${FONT}`; g.textAlign = 'right'; g.fillStyle = '#fff6dc'; g.fillText(r[1], cx + 86, cy); });
         if (dive.best) label('★ いちばん深くまで潜った！', x + w / 2, y + 62, 9, (f >> 3) & 1 ? '#ffe070' : '#ffb040'); g.restore();
@@ -265,6 +267,6 @@ export function createRenderer(canvas) {
   }
   function title(t) { begin(); drawTitle(g, t); }
 
-  return { draw, title, cam, clear: () => { parts.length = 0; floats.length = 0; dive = null; soil.clear(); } };
+  return { draw, push, title, cam, clear: () => { if (fxq) fxq.length = 0; parts.length = 0; floats.length = 0; dive = null; soil.clear(); } };
 }
 void DIRT; void GAS; void WALL; void mk; void lite; void darkC; void gem; void drawOre; void drawTreasure;
