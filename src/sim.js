@@ -193,6 +193,7 @@ export function step(s, inp) {
       fx(s, 'meteor', { c, r }); snd(s, 'rare'); msg(s, `流れ星が落ちた！ 深さ ${depthM(r)}m あたりに光るかけら`);
     }
   }
+  updateFuses(s);
   updateMobs(s);
   updateWorms(s);
   updateFalls(s);
@@ -328,6 +329,7 @@ function zenAfter(s, c, r, v0, horiz) {
 export const FALL_SHAKE = 50, FALL_P = 0.5;
 function loosen(s, c, r, force = false) {
   if (r <= SURF + 2 || tileAt(s, c, r) !== ROCK || tileAt(s, c, r + 1) !== AIR || s.sub[r * W + c] === 1) return false; // 晶洞は落ちない
+  if (s.depot && r === s.depot.r + 1 && c >= s.depot.c0 - 1 && c <= s.depot.c0 + 7) return false; // 休み処の床は落ちない
   if ((s.falls || []).some(q => q.c === c && q.r === r)) return false;
   const h = Math.imul((c * 73856093) ^ (r * 19349663) ^ (s.seed | 0), 2654435761) >>> 0;
   if (!force && h / 4294967296 >= FALL_P) return false;
@@ -387,6 +389,38 @@ function updateFalls(s) {
   }
 }
 
+// ガスの誘爆: 爆ぜたガスはまわり1マスの土と鉱石をくずし、GAS_REACH マス以内のガスに GAS_FUSE フレームおくれで燃え移る
+export const GAS_REACH = 2, GAS_FUSE = 11, GAS_CHAIN_DMG = 5;
+function blastable(s, c, r) { // 村の地面・端・底と、地下の休み処の床はこわさない
+  if (r <= SURF || c <= 0 || c >= W - 1 || r >= H - 1) return false;
+  const d = s.depot;
+  return !(d && r >= d.r && r <= d.r + 1 && c >= d.c0 && c <= d.c0 + 6);
+}
+function gasBlast(s, c, r, n) {
+  const p = s.p;
+  for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) {
+    if (!blastable(s, x, y)) continue;
+    const v = tileAt(s, x, y);
+    if (v === DIRT || ((v === ORE || v === TREASURE) && p.cargo.length < maxCargo(s))) breakTile(s, x, y); // 荷台がいっぱいなら鉱石は残る
+  }
+  if (!s.fuses) s.fuses = [];
+  for (let y = r - GAS_REACH; y <= r + GAS_REACH; y++) for (let x = c - GAS_REACH; x <= c + GAS_REACH; x++)
+    if (tileAt(s, x, y) === GAS && !s.fuses.some(q => q.c === x && q.r === y)) { s.fuses.push({ c: x, r: y, t: GAS_FUSE, n: n + 1 }); fx(s, 'gasLit', { c: x, r: y }); }
+}
+function updateFuses(s) {
+  if (!s.fuses || !s.fuses.length) return;
+  const now = [];
+  s.fuses = s.fuses.filter(q => { if (--q.t > 0) return true; now.push(q); return false; });
+  for (const q of now) {
+    if (tileAt(s, q.c, q.r) !== GAS) continue; // もう掘られた
+    s.g[q.r * W + q.c] = AIR; loosen(s, q.c, q.r - 1);
+    const x = q.c * T + 8, y = q.r * T + 8;
+    s.bestGas = Math.max(s.bestGas || 0, q.n);
+    fx(s, 'break', { c: q.c, r: q.r, v: GAS, k: 0 }); fx(s, 'boom', { x, y }); fx(s, 'gasChain', { x, y, n: q.n }); snd(s, 'boom');
+    if (Math.hypot(s.p.x - x, s.p.y - y) < T * 1.6) hurt(s, GAS_CHAIN_DMG, 'ガスの誘爆');
+    gasBlast(s, q.c, q.r, q.n);
+  }
+}
 function breakTile(s, c, r) {
   const i = r * W + c, v = s.g[i], k = s.sub[i];
   if (s.dive) s.dive.dug++;
@@ -421,7 +455,7 @@ function breakTile(s, c, r) {
       if (tiles.length >= 2) { fx(s, 'vein', { x: c * T + 8, y: r * T + 8, tiles, col: ORES[k].color, name: ORES[k].name, n: tiles.length }); snd(s, 'rare'); }
     }
   } else if (v === GAS) {
-    hurt(s, 12 + Math.round((r - SURF) * 0.12), 'ガスの爆発'); fx(s, 'boom', { x: c * T + 8, y: r * T + 8 }); snd(s, 'boom');
+    hurt(s, 12 + Math.round((r - SURF) * 0.12), 'ガスの爆発'); fx(s, 'boom', { x: c * T + 8, y: r * T + 8 }); snd(s, 'boom'); gasBlast(s, c, r, 1);
   } else if (v === LAVA) {
     const dmg = Math.round((30 + (r - SURF) * 0.15) * (1 - UPS.rad.val[s.lv.rad]));
     hurt(s, dmg, 'マグマの熱'); fx(s, 'lava', { x: c * T + 8, y: r * T + 8 }); snd(s, 'sizzle');
@@ -588,6 +622,7 @@ export function useItem(s, id) {
       const v = tileAt(s, c, r);
       if (v === CORE || v === AIR || v === WALL) continue;
       if (v === ORE || v === TREASURE) { breakTile(s, c, r); continue; }
+      if (v === GAS) { (s.fuses || (s.fuses = [])).push({ c, r, t: GAS_FUSE, n: 1 }); fx(s, 'gasLit', { c, r }); continue; } // 火がついて、少しおくれて爆ぜる
       if (v === ROCK && s.sub[r * W + c] === 1) { // 晶洞: 割ると宝石
         s.sub[r * W + c] = 0; const item = { kind: 'gem', name: '晶洞の宝石', value: geodeValue(r - SURF) };
         if (p.cargo.length < maxCargo(s)) { p.cargo.push(item); s.geodes = (s.geodes || 0) + 1; snd(s, 'treasure'); fx(s, 'got', { x: c * T + 8, y: r * T, name: item.name, value: item.value, treasure: true }); fx(s, 'geode', { c, r }); }

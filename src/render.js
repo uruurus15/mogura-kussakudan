@@ -104,6 +104,8 @@ export function createRenderer(canvas) {
       else if (e.t === 'grit') addPart(e.x + (Math.random() - 0.5) * 12, e.y, 2, '#8a8478', 0.4, 24, 0.12);
       else if (e.t === 'loose') { cam.shake = Math.max(cam.shake || 0, 2); addPart(e.c * T + 8, e.r * T + T, 5, '#8a8478', 0.6, 26, 0.12); }
       else if (e.t === 'rockBreak') { addPart(e.x, e.y, e.hit ? 18 : 12, '#9a98a0', 2.2, 30, 0.14); addPart(e.x, e.y + 4, 8, 'rgba(180,170,150,0.7)', 1, 36, -0.01); cam.shake = Math.max(cam.shake || 0, e.hit ? 7 : 3); }
+      else if (e.t === 'gasLit') addPart(e.c * T + 8, e.r * T + 8, 8, '#d8ff70', 1, 14, -0.02);
+      else if (e.t === 'gasChain') { rings.push({ x: e.x, y: e.y, r: 4, life: 18, col: '#d8ff70' }); addPart(e.x, e.y, 12, '#a8e050', 2.4, 28, 0.02); if (e.n >= 2) { const o = floats.findIndex(q => q.gas); if (o >= 0) floats.splice(o, 1); } if (e.n >= 2) floats.push({ gas: true, x: e.x, y: e.y - 26, text: `誘爆 ×${e.n}`, life: 60, col: e.n >= 4 ? '#ff9a50' : '#d8ff70', big: e.n >= 3 }); }
       else if (e.t === 'boom') { addPart(e.x, e.y, e.big ? 40 : 24, '#ffb040', 3, 34, 0.02); addPart(e.x, e.y, 18, '#605860', 2, 50, -0.02); cam.shake = e.big ? 10 : 6; }
       else if (e.t === 'lava') { addPart(e.x, e.y, 20, '#ff6020', 2.4, 36); cam.shake = 4; }
       else if (e.t === 'hurt') { cam.shake = Math.max(cam.shake, 4); floats.push({ x: e.x, y: e.y - 10, text: `-${e.dmg}`, life: 50, col: '#ff7070' }); }
